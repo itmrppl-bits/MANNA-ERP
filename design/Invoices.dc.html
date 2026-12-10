@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A/R Invoices</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F172A;background:#F6F8F6}
+a{color:#157A04}a:hover{color:#0F5C03}
+.nav{display:block;padding:9px 12px;border-radius:8px;color:#334155;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#ECFDEE;color:#0F172A}
+.nav.on{background:#1B9C05;color:#FFFFFF;font-weight:600}
+.sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748B;padding:16px 12px 4px;font-weight:600}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:0;background:#1B9C05;color:#FFFFFF;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{background:#168304;color:#FFFFFF}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn2:hover{background:#F6F8F6;color:#0F172A}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;background:#F8FAF8;border-bottom:1px solid #E2E8F0;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #F1F5F9;white-space:nowrap}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.lbl{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px}
+.in{width:100%;box-sizing:border-box;height:40px;border:1px solid #CBD5E1;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;background:#fff;color:#0F172A}
+.tb{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;color:#334155;text-decoration:none}
+.tb:hover{background:#ECFDEE;color:#0F172A}
+.crumb{font-size:13px;color:#64748B;margin-top:4px}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:wrap;align-items:stretch">
+<nav aria-label="Main menu" style="flex:1 1 220px;background:#fff;border-right:1px solid #E2E8F0;padding:18px 12px;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 12px 6px"><div style="width:34px;height:34px;border-radius:9px;background:#1B9C05;color:#FFFFFF;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center">M</div><div><div style="font-weight:700;font-size:16px">Manna ERP</div><div style="font-size:12px;color:#64748B">TEST company</div></div></div>
+<div class="sec">Main</div>
+<a class="nav" href="Main.dc.html">Dashboard</a>
+<a class="nav" href="Approvals.dc.html">Approval Requests</a>
+<a class="nav" href="RTBoard.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Retreading</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<div class="sec">Sales – A/R</div>
+<a class="nav" href="SalesQuotation.dc.html">Sales Quotations</a>
+<a class="nav" href="SalesOrders.dc.html">Sales Orders</a>
+<a class="nav" href="Delivery.dc.html">Deliveries</a>
+<a class="nav" href="Returns.dc.html">Returns</a>
+<a class="nav" href="ARDownPayment.dc.html">A/R Down Payments</a>
+<a class="nav on" href="Invoices.dc.html">A/R Invoices</a>
+<a class="nav" href="ARCreditMemo.dc.html">A/R Credit Memos</a>
+<a class="nav" href="PurchaseOrder.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Purchasing – A/P</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Payments.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Banking</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Stock.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Inventory</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BOM.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Production</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="GLAccounts.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Financials</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BusinessPartners.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Master Data</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Reports.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Reports</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Users.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Administration</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+</nav>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:10px 32px;background:#fff;border-bottom:1px solid #E2E8F0">
+<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#475569;font-weight:600">Branch<select class="in" style="width:160px;height:36px"><option>All branches</option><option>Kerala</option><option>Gujarat</option></select></label>
+<a class="tb" href="Approvals.dc.html" aria-label="Approval requests, 3 waiting"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#DC2626;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span></a>
+<div style="display:flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid #E2E8F0"><div style="width:34px;height:34px;border-radius:50%;background:#ECFDEE;color:#157A04;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px">A</div><div style="font-size:13px;line-height:1.3"><div style="font-weight:600">admin</div><div style="color:#64748B">Administrator</div></div><a class="tb" href="SignIn.dc.html" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg></a></div>
+</div>
+<main style="padding:26px 32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+<header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px">
+<div><h1 style="margin:0;font-size:26px;font-weight:700">A/R Invoices</h1><div class="crumb">Home / Sales – A/R / A/R Invoices</div></div>
+<div style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn2" type="button">Excel</button><button class="btn2" type="button">PDF</button><button class="btn" type="button" onClick="{{ openNew }}">+ Add A/R Invoice</button></div>
+</header>
+<sc-if value="{{ showNew }}" hint-placeholder-val="{{ false }}">
+<section class="card" style="padding:18px 22px;display:flex;flex-direction:column;gap:14px;border-color:#157A04">
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:16px">New A/R Invoice – Copy From Sales Order</h2><button type="button" class="tb" aria-label="Close" onClick="{{ closeNew }}">✕</button></div>
+<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">
+<div style="flex:1 1 260px"><label class="lbl" for="nc">Customer</label><select id="nc" class="in"><option>C10033 – Trivandrum Distributors</option></select></div>
+<div style="flex:2 1 360px"><span class="lbl">Their open orders</span>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><a class="btn2" href="Invoice.dc.html">SO 18900450 · ₹41,300 open</a></div></div>
+</div>
+<div style="font-size:12px;color:#64748B">Rows, prices and tax come from the order. A row cannot take more than is still open on it.</div>
+</section>
+</sc-if>
+<section aria-label="Totals" style="display:flex;flex-wrap:wrap;gap:16px">
+<div class="card" style="flex:1 1 200px;padding:16px 20px"><div style="font-size:13px;color:#64748B;font-weight:500">Open invoices</div><div style="font-size:24px;font-weight:700;margin-top:6px">₹27,40,000</div></div>
+<div class="card" style="flex:1 1 200px;padding:16px 20px"><div style="font-size:13px;color:#64748B;font-weight:500">Overdue</div><div style="font-size:24px;font-weight:700;margin-top:6px;color:#991B1B">₹6,85,000</div></div>
+<div class="card" style="flex:1 1 200px;padding:16px 20px"><div style="font-size:13px;color:#64748B;font-weight:500">Drafts waiting approval</div><div style="font-size:24px;font-weight:700;margin-top:6px">1</div></div>
+</section>
+<section class="card" style="overflow:hidden">
+<div style="display:flex;flex-wrap:wrap;gap:14px;padding:14px 20px;border-bottom:1px solid #E2E8F0;align-items:flex-end;justify-content:space-between">
+<div role="tablist" aria-label="Status" style="display:flex;flex-wrap:wrap;gap:6px">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" style="height:36px;padding:0 14px;border-radius:8px;border:0;font:inherit;font-size:14px;font-weight:600;cursor:pointer;{{ t.css }}">{{ t.label }} <span style="opacity:.75;font-weight:500">{{ t.n }}</span></button></sc-for>
+</div>
+<div><label class="lbl" for="q">Search</label><input id="q" class="in" style="width:240px" placeholder="No. or customer"></div>
+</div>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>No.</th><th>Customer</th><th>Branch</th><th>Posting date</th><th>Due date</th><th class="r">Total</th><th class="r">Balance Due</th><th>Status</th></tr></thead>
+<tbody><sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
+<tr><td><a href="Invoice.dc.html" style="font-weight:600">{{ r.no }}</a></td><td>{{ r.cust }}</td><td>{{ r.br }}</td><td>{{ r.pd }}</td><td style="{{ r.dueCss }}">{{ r.dd }}</td><td class="r">{{ r.tot }}</td><td class="r" style="font-weight:600">{{ r.bal }}</td><td><span class="tag" style="background:{{ r.bg }};color:{{ r.fg }}">{{ r.st }}</span></td></tr>
+</sc-for></tbody></table></div>
+<sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><div style="padding:32px;text-align:center;font-size:14px;color:#475569">No invoices with this status. Try All.</div></sc-if>
+</section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'open', showNew: false }; }
+  renderVals() {
+    const s = this.state;
+    const S = { open: ['Open', '#FEF3C7', '#92400E'], overdue: ['Overdue', '#FEE2E2', '#991B1B'], closed: ['Closed', '#DCFCE7', '#166534'], cancelled: ['Cancelled', '#F1F5F9', '#475569'], draft: ['Draft · approval', '#EDE9FE', '#5B21B6'] };
+    const data = [
+      ['18910218', 'Trivandrum Distributors', 'Kerala', '08-12-2026', '07-01-2027', '₹41,300', '₹41,300', 'open'],
+      ['18910217', 'Malabar Agencies', 'Kerala', '07-12-2026', '06-01-2027', '₹2,36,000', '₹2,36,000', 'open'],
+      ['18910202', 'Kochi Traders', 'Kerala', '20-11-2026', '20-12-2026', '₹6,20,000', '₹6,20,000', 'open'],
+      ['18910196', 'Trivandrum Distributors', 'Kerala', '12-11-2026', '12-12-2026', '₹72,000', '₹22,000', 'open'],
+      ['18910171', 'Trivandrum Distributors', 'Kerala', '25-10-2026', '24-11-2026', '₹18,880', '₹18,880', 'overdue'],
+      ['19010101', 'Vadodara Tiles Centre', 'Gujarat', '20-08-2026', '04-09-2026', '₹62,000', '₹62,000', 'overdue'],
+      ['19010122', 'Rajkot Hardware', 'Gujarat', '04-12-2026', '19-12-2026', '₹88,500', '₹0', 'closed'],
+      ['Draft 1207', 'Ahmedabad Polymers', 'Gujarat', '08-12-2026', '–', '₹1,12,100', '–', 'draft'],
+      ['19010120', 'Ahmedabad Polymers', 'Gujarat', '01-12-2026', '16-12-2026', '₹54,280', '₹0', 'cancelled']
+    ].map(([no, cust, br, pd, dd, tot, bal, k]) => ({ no, cust, br, pd, dd, tot, bal, k, st: S[k][0], bg: S[k][1], fg: S[k][2],
+      dueCss: k === 'overdue' ? 'color:#991B1B;font-weight:600' : '' }));
+    const inTab = (r, id) => id === 'all' || (id === 'open' ? (r.k === 'open' || r.k === 'overdue') : r.k === id);
+    const rows = data.filter(r => inTab(r, s.tab));
+    const tabs = [['open', 'Open'], ['overdue', 'Overdue'], ['closed', 'Closed'], ['draft', 'Drafts'], ['cancelled', 'Cancelled'], ['all', 'All']].map(([id, label]) => ({
+      label, n: String(data.filter(r => inTab(r, id)).length), on: s.tab === id ? 'true' : 'false',
+      css: s.tab === id ? 'background:#1B9C05;color:#FFFFFF' : 'background:#F1F5F9;color:#334155', pick: () => this.setState({ tab: id }) }));
+    return { rows, tabs, empty: rows.length === 0, showNew: s.showNew,
+      openNew: () => this.setState({ showNew: true }), closeNew: () => this.setState({ showNew: false }) };
+  }
+}
+</script>
+</body>
+</html>

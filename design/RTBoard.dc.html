@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Retreading – Production board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F172A;background:#F6F8F6}
+a{color:#157A04}a:hover{color:#0F5C03}
+.nav{display:block;padding:9px 12px;border-radius:8px;color:#334155;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#ECFDEE;color:#0F172A}
+.nav.on{background:#1B9C05;color:#FFFFFF;font-weight:600}
+.sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748B;padding:16px 12px 4px;font-weight:600}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:0;background:#1B9C05;color:#FFFFFF;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{background:#168304;color:#FFFFFF}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn2:hover{background:#F6F8F6;color:#0F172A}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;background:#F8FAF8;border-bottom:1px solid #E2E8F0;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #F1F5F9;white-space:nowrap}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.lbl{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px}
+.in{width:100%;box-sizing:border-box;height:40px;border:1px solid #CBD5E1;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;background:#fff;color:#0F172A}
+.tb{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;color:#334155;text-decoration:none}
+.tb:hover{background:#ECFDEE;color:#0F172A}
+.crumb{font-size:13px;color:#64748B;margin-top:4px}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:wrap;align-items:stretch">
+<nav aria-label="Main menu" style="flex:1 1 220px;background:#fff;border-right:1px solid #E2E8F0;padding:18px 12px;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 12px 6px"><div style="width:34px;height:34px;border-radius:9px;background:#1B9C05;color:#FFFFFF;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center">M</div><div><div style="font-weight:700;font-size:16px">Manna ERP</div><div style="font-size:12px;color:#64748B">TEST company</div></div></div>
+<div class="sec">Main</div>
+<a class="nav" href="Main.dc.html">Dashboard</a>
+<a class="nav" href="Approvals.dc.html">Approval Requests</a>
+<div class="sec">Retreading</div>
+<a class="nav on" href="RTBoard.dc.html">Production board</a>
+<a class="nav" href="RTOrder.dc.html">Order Form</a>
+<a class="nav" href="RTCollection.dc.html">Collection</a>
+<a class="nav" href="RTJobCard.dc.html">Job Cards</a>
+<a class="nav" href="RTCuring.dc.html">Curing</a>
+<a class="nav" href="RTDelivery.dc.html">Deliveries</a>
+<a class="nav" href="RTInvoice.dc.html">Invoices</a>
+<a class="nav" href="SalesQuotation.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Sales – A/R</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="PurchaseOrder.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Purchasing – A/P</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Payments.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Banking</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Stock.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Inventory</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BOM.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Production</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="GLAccounts.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Financials</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BusinessPartners.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Master Data</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Reports.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Reports</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Users.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Administration</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+</nav>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:10px 32px;background:#fff;border-bottom:1px solid #E2E8F0">
+<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#475569;font-weight:600">Branch<select class="in" style="width:160px;height:36px"><option>All branches</option><option>Kerala</option><option>Gujarat</option></select></label>
+<a class="tb" href="Approvals.dc.html" aria-label="Approval requests, 3 waiting"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#DC2626;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span></a>
+<div style="display:flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid #E2E8F0"><div style="width:34px;height:34px;border-radius:50%;background:#ECFDEE;color:#157A04;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px">A</div><div style="font-size:13px;line-height:1.3"><div style="font-weight:600">admin</div><div style="color:#64748B">Administrator</div></div><a class="tb" href="SignIn.dc.html" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg></a></div>
+</div>
+<main style="padding:26px 32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+<header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px">
+<div><h1 style="margin:0;font-size:26px;font-weight:700">Production board</h1><div class="crumb">Home / Retreading / Production board · every tyre, every stage</div></div>
+<div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn2" href="RTCuring.dc.html">Curing batches</a><a class="btn" href="RTOrder.dc.html">+ Order Form</a></div>
+</header>
+<nav aria-label="Workflow" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;font-weight:600">
+<a href="RTOrder.dc.html" class="tag" style="background:#F1F5F9;color:#334155;text-decoration:none">Order Form</a><span aria-hidden="true" style="color:#94A3B8">→</span>
+<a href="RTCollection.dc.html" class="tag" style="background:#F1F5F9;color:#334155;text-decoration:none">Collection</a><span aria-hidden="true" style="color:#94A3B8">→</span>
+<a href="RTJobCard.dc.html" class="tag" style="background:#F1F5F9;color:#334155;text-decoration:none">Inspection · Job Card</a><span aria-hidden="true" style="color:#94A3B8">→</span>
+<span class="tag" style="background:#1B9C05;color:#FFFFFF">Buffing → Skiving → Cementing → Filling → Building</span><span aria-hidden="true" style="color:#94A3B8">→</span>
+<a href="RTCuring.dc.html" class="tag" style="background:#F1F5F9;color:#334155;text-decoration:none">Curing (Cold / Hot)</a><span aria-hidden="true" style="color:#94A3B8">→</span>
+<a href="RTDelivery.dc.html" class="tag" style="background:#F1F5F9;color:#334155;text-decoration:none">Delivery</a><span aria-hidden="true" style="color:#94A3B8">→</span>
+<a href="RTInvoice.dc.html" class="tag" style="background:#F1F5F9;color:#334155;text-decoration:none">Invoice + Delivery Form</a>
+</nav>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+<div role="group" aria-label="Process" style="display:flex;gap:4px;background:#fff;border:1px solid #E2E8F0;border-radius:10px;padding:4px">
+<sc-for list="{{ procs }}" as="p" hint-placeholder-count="3"><button type="button" aria-pressed="{{ p.on }}" onClick="{{ p.pick }}" style="height:32px;padding:0 12px;border:0;border-radius:7px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;{{ p.css }}">{{ p.label }}</button></sc-for>
+</div>
+<span style="font-size:13px;color:#475569">{{ total }} tyres in the shop · press <b>Next →</b> when a stage is done</span>
+</div>
+<div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;align-items:flex-start">
+<sc-for list="{{ cols }}" as="c" hint-placeholder-count="8">
+<section aria-label="{{ c.name }}" style="flex:0 0 200px;background:#EEF2EE;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:420px">
+<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 4px"><span style="font-weight:700;font-size:13px">{{ c.name }}</span><span class="tag" style="background:#fff;color:#334155">{{ c.n }}</span></div>
+<sc-for list="{{ c.cards }}" as="t" hint-placeholder-count="2">
+<div class="card" style="padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;gap:6px"><span style="font-weight:700;font-size:13px">{{ t.jc }}</span><span class="tag" style="font-size:11px;padding:2px 8px;{{ t.pcss }}">{{ t.proc }}</span></div>
+<div style="font-size:12px;color:#334155">{{ t.size }} · {{ t.brand }}</div>
+<div style="font-size:12px;color:#64748B">{{ t.cust }}</div>
+<button type="button" class="btn2" onClick="{{ t.next }}" style="height:30px;font-size:12px;justify-content:center;{{ t.nextCss }}">{{ t.nextLabel }}</button>
+</div>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1100}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const T = [
+      ['JC-0235', '295/80 R22.5', 'MRF', 'Kerala Roadways', 'Hot', 1], ['JC-0236', '295/80 R22.5', 'MRF', 'Kerala Roadways', 'Hot', 1],
+      ['JC-0237', '10.00-20', 'Apollo', 'Malabar Logistics', 'Cold', 2], ['JC-0238', '10.00-20', 'JK', 'Malabar Logistics', 'Cold', 3],
+      ['JC-0239', '11R22.5', 'Bridgestone', 'Kochi Cargo Movers', 'Cold', 4], ['JC-0240', '11R22.5', 'Bridgestone', 'Kochi Cargo Movers', 'Cold', 5],
+      ['JC-0241', '9.00-20', 'Ceat', 'Thrissur Bus Service', 'Hot', 5], ['JC-0242', '9.00-20', 'Ceat', 'Thrissur Bus Service', 'Hot', 6],
+      ['JC-0243', '295/80 R22.5', 'Michelin', 'Kerala Roadways', 'Cold', 6], ['JC-0244', '10.00-20', 'MRF', 'Thrissur Bus Service', 'Hot', 7],
+      ['JC-0231', '10.00-20', 'Apollo', 'Malabar Logistics', 'Cold', 7], ['JC-0229', '11R22.5', 'JK', 'Kochi Cargo Movers', 'Hot', 8]
+    ];
+    this.state = { proc: 'all', stage: Object.fromEntries(T.map(t => [t[0], t[5]])) };
+    this.T = T;
+  }
+  renderVals() {
+    const s = this.state;
+    const ST = ['Inspection', 'Buffing', 'Skiving', 'Cementing', 'Filling', 'Building', 'Curing', 'Ready for delivery'].map((n, i) => ({ n, i }));
+    ST.unshift({ n: 'Collected', i: 0 });
+    const names = ['Collected', 'Inspection', 'Buffing', 'Skiving', 'Cementing', 'Filling', 'Building', 'Curing', 'Ready for delivery'];
+    const tyres = this.T.filter(t => s.proc === 'all' || t[4] === s.proc);
+    const cols = names.map((name, i) => {
+      const cards = tyres.filter(t => s.stage[t[0]] === i).map(([jc, size, brand, cust, proc]) => {
+        const last = i === names.length - 1;
+        return { jc, size, brand, cust, proc, pcss: proc === 'Hot' ? 'background:#FFEDD5;color:#7C2D12' : 'background:#DBEAFE;color:#1E40AF',
+          nextLabel: last ? 'Delivered ✓' : 'Next → ' + names[i + 1], nextCss: last ? 'background:#1B9C05;border-color:#157A04;color:#FFFFFF' : '',
+          next: () => this.setState({ stage: { ...s.stage, [jc]: last ? 99 : i + 1 } }) };
+      });
+      return { name, cards, n: String(cards.length) };
+    });
+    const procs = [['all', 'All'], ['Cold', 'Cold cure'], ['Hot', 'Hot cure']].map(([id, label]) => ({ label, on: s.proc === id ? 'true' : 'false',
+      css: s.proc === id ? 'background:#1B9C05;color:#FFFFFF' : 'background:transparent;color:#334155', pick: () => this.setState({ proc: id }) }));
+    return { cols, procs, total: String(tyres.filter(t => s.stage[t[0]] < 99).length) };
+  }
+}
+</script>
+</body>
+</html>

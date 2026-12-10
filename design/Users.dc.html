@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Users and Roles</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F172A;background:#F6F8F6}
+a{color:#157A04}a:hover{color:#0F5C03}
+.nav{display:block;padding:9px 12px;border-radius:8px;color:#334155;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#ECFDEE;color:#0F172A}
+.nav.on{background:#1B9C05;color:#FFFFFF;font-weight:600}
+.sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748B;padding:16px 12px 4px;font-weight:600}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:0;background:#1B9C05;color:#FFFFFF;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{background:#168304;color:#FFFFFF}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn2:hover{background:#F6F8F6;color:#0F172A}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;background:#F8FAF8;border-bottom:1px solid #E2E8F0;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #F1F5F9;white-space:nowrap}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.lbl{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px}
+.in{width:100%;box-sizing:border-box;height:40px;border:1px solid #CBD5E1;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;background:#fff;color:#0F172A}
+.tb{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;color:#334155;text-decoration:none}
+.tb:hover{background:#ECFDEE;color:#0F172A}
+.crumb{font-size:13px;color:#64748B;margin-top:4px}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:wrap;align-items:stretch">
+<nav aria-label="Main menu" style="flex:1 1 220px;background:#fff;border-right:1px solid #E2E8F0;padding:18px 12px;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 12px 6px"><div style="width:34px;height:34px;border-radius:9px;background:#1B9C05;color:#FFFFFF;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center">M</div><div><div style="font-weight:700;font-size:16px">Manna ERP</div><div style="font-size:12px;color:#64748B">TEST company</div></div></div>
+<div class="sec">Main</div>
+<a class="nav" href="Main.dc.html">Dashboard</a>
+<a class="nav" href="Approvals.dc.html">Approval Requests</a>
+<a class="nav" href="RTBoard.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Retreading</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="SalesQuotation.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Sales – A/R</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="PurchaseOrder.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Purchasing – A/P</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Payments.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Banking</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Stock.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Inventory</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BOM.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Production</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="GLAccounts.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Financials</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BusinessPartners.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Master Data</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Reports.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Reports</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<div class="sec">Administration</div>
+<a class="nav on" href="Users.dc.html">Users &amp; Roles</a>
+<a class="nav" href="Audit.dc.html">Audit Trail</a>
+</nav>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:10px 32px;background:#fff;border-bottom:1px solid #E2E8F0">
+<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#475569;font-weight:600">Branch<select class="in" style="width:160px;height:36px"><option>All branches</option><option>Kerala</option><option>Gujarat</option></select></label>
+<a class="tb" href="Approvals.dc.html" aria-label="Approval requests, 3 waiting"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#DC2626;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span></a>
+<div style="display:flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid #E2E8F0"><div style="width:34px;height:34px;border-radius:50%;background:#ECFDEE;color:#157A04;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px">A</div><div style="font-size:13px;line-height:1.3"><div style="font-weight:600">admin</div><div style="color:#64748B">Administrator</div></div><a class="tb" href="SignIn.dc.html" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg></a></div>
+</div>
+<main style="padding:26px 32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+<header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px">
+<div><h1 style="margin:0;font-size:26px;font-weight:700">Users &amp; Roles</h1><div class="crumb">Home / Administration / Users &amp; Roles</div></div>
+<div role="tablist" aria-label="Section" style="display:flex;gap:4px;background:#fff;border:1px solid #E2E8F0;border-radius:10px;padding:4px">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" style="height:34px;padding:0 14px;border:0;border-radius:7px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;{{ t.css }}">{{ t.label }}</button></sc-for>
+</div>
+</header>
+<sc-if value="{{ isUsers }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start">
+<section class="card" style="flex:3 1 560px;min-width:0;overflow:hidden">
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Name</th><th>User name</th><th>Role</th><th>Branch</th><th>Can sign in</th></tr></thead>
+<tbody><sc-for list="{{ users }}" as="u" hint-placeholder-count="7">
+<tr><td style="font-weight:600">{{ u.name }}</td><td style="font-family:ui-monospace,monospace;font-size:13px">{{ u.un }}</td><td>{{ u.role }}</td><td>{{ u.br }}</td>
+<td><button type="button" role="switch" aria-checked="{{ u.onS }}" aria-label="{{ u.aria }}" onClick="{{ u.toggle }}" disabled="{{ u.locked }}" style="width:44px;height:24px;border-radius:12px;border:0;padding:2px;cursor:pointer;display:flex;{{ u.track }}"><span style="width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)"></span></button><sc-if value="{{ u.locked }}" hint-placeholder-val="{{ false }}"><div style="font-size:11px;color:#64748B;margin-top:3px">You cannot switch yourself off</div></sc-if></td></tr>
+</sc-for></tbody></table></div>
+</section>
+<section class="card" style="flex:2 1 340px;padding:20px 24px;display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font-size:16px">Add user</h2>
+<div><label class="lbl" for="nm">Name</label><input id="nm" class="in" placeholder="Full name"></div>
+<div><label class="lbl" for="un">User name</label><input id="un" class="in" placeholder="e.g. anil.k"><div style="font-size:12px;color:#64748B;margin-top:4px">Small letters, digits, . - _ · 3–32 characters · cannot change later</div></div>
+<div style="display:flex;flex-wrap:wrap;gap:12px"><div style="flex:1 1 140px"><label class="lbl" for="rl">Role</label><select id="rl" class="in"><option>Sales Executive</option><option>Accounts</option><option>Approver</option><option>Administrator</option></select></div><div style="flex:1 1 140px"><label class="lbl" for="bb">Branch</label><select id="bb" class="in"><option>All branches</option><option>Kerala</option><option>Gujarat</option></select></div></div>
+<div style="font-size:12px;color:#475569;background:#F6F8F6;border-radius:8px;padding:10px 12px">A user tied to a branch sees and writes only that branch's documents.</div>
+<button type="button" class="btn" style="justify-content:center">Add user</button>
+</section>
+</div>
+</sc-if>
+<sc-if value="{{ isRoles }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start">
+<section class="card" style="flex:1 1 240px;overflow:hidden">
+<sc-for list="{{ roles }}" as="r" hint-placeholder-count="4"><button type="button" onClick="{{ r.pick }}" aria-current="{{ r.cur }}" style="display:flex;justify-content:space-between;align-items:center;width:100%;border:0;border-bottom:1px solid #F1F5F9;padding:14px 18px;font:inherit;font-size:14px;cursor:pointer;text-align:left;{{ r.css }}"><span style="font-weight:600">{{ r.name }}</span><span style="font-size:12px;color:#475569">{{ r.n }} users</span></button></sc-for>
+<div style="padding:14px 18px;display:flex;gap:8px"><input class="in" style="height:36px" placeholder="New role name" aria-label="New role name"><button type="button" class="btn2" style="height:36px">Add role</button></div>
+</section>
+<section class="card" style="flex:4 1 640px;min-width:0;overflow:hidden">
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #E2E8F0"><h2 style="margin:0;font-size:16px">{{ roleName }} – permissions</h2><span style="font-size:13px;color:#64748B">{{ roleNote }}</span></div>
+<div style="overflow-x:auto"><table style="font-size:13px">
+<thead><tr><th>Screen</th><sc-for list="{{ cols }}" as="c" hint-placeholder-count="9"><th style="text-align:center">{{ c.n }}</th></sc-for></tr></thead>
+<tbody><sc-for list="{{ grid }}" as="g" hint-placeholder-count="9"><tr><td style="font-weight:600">{{ g.screen }}</td>
+<sc-for list="{{ g.cells }}" as="c" hint-placeholder-count="9"><td style="text-align:center"><sc-if value="{{ c.has }}" hint-placeholder-val="{{ true }}"><input type="checkbox" checked="{{ c.on }}" onChange="{{ c.toggle }}" disabled="{{ c.dis }}" aria-label="{{ c.aria }}" style="width:17px;height:17px;accent-color:#157A04"></sc-if><sc-if value="{{ c.none }}" hint-placeholder-val="{{ false }}"><span style="color:#CBD5E1">–</span></sc-if></td></sc-for>
+</tr></sc-for></tbody></table></div>
+<div style="padding:12px 20px;font-size:12px;color:#64748B">Ticking any action also ticks View. Unticking View clears the row. Changes take effect at once for anyone signed in.</div>
+</section>
+</div>
+</sc-if>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1100}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const P = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.split(',')]));
+    this.state = { tab: 'users', role: 'Sales Executive', off: { suresh: true }, perms: {
+      'Sales Executive': P({ dash: 'View', so: 'View,Add,Update,Close', inv: 'View', appr: 'View', cust: 'View', rep: 'View' }),
+      'Accounts': P({ dash: 'View', so: 'View', inv: 'View,Add,Cancel', pay: 'View,Add,Cancel', appr: 'View', cust: 'View', rep: 'View' }),
+      'Approver': P({ dash: 'View', so: 'View,Close,Cancel', inv: 'View', pay: 'View', appr: 'View,Approve', cust: 'View', rep: 'View', audit: 'View' })
+    } };
+  }
+  renderVals() {
+    const s = this.state;
+    const COLS = ['View', 'Add', 'Update', 'Close', 'Cancel', 'Approve', 'Manage', 'Reset'];
+    const SCR = [['dash', 'Dashboard', 'View'], ['so', 'Sales Orders', 'View,Add,Update,Close,Cancel'], ['inv', 'A/R Invoices', 'View,Add,Cancel'], ['pay', 'Incoming Payments', 'View,Add,Cancel'],
+      ['appr', 'Approval Requests', 'View,Approve'], ['cust', 'Customers & Items', 'View'], ['rep', 'Reports', 'View'], ['users', 'Users & Roles', 'View,Manage'], ['audit', 'Audit Trail', 'View,Reset']];
+    const U = [['Admin', 'admin', 'Administrator', 'All branches'], ['Anil Kumar', 'anil', 'Sales Executive', 'Kerala'], ['Meera Nair', 'meera', 'Sales Executive', 'Kerala'], ['Ravi Patel', 'ravi', 'Sales Executive', 'Gujarat'],
+      ['Priya Menon', 'priya', 'Accounts', 'All branches'], ['Suresh Shah', 'suresh', 'Accounts', 'Gujarat'], ['Deepa Joseph', 'deepa', 'Approver', 'All branches']];
+    const users = U.map(([name, un, role, br]) => { const on = !s.off[un]; const locked = un === 'admin';
+      return { name, un, role, br, locked, onS: on ? 'true' : 'false', aria: 'Can sign in: ' + name,
+        track: (on ? 'background:#157A04;justify-content:flex-end' : 'background:#CBD5E1;justify-content:flex-start') + (locked ? ';opacity:.6;cursor:not-allowed' : ''),
+        toggle: () => this.setState({ off: { ...s.off, [un]: on } }) }; });
+    const roleNames = ['Administrator', 'Sales Executive', 'Accounts', 'Approver'];
+    const roles = roleNames.map(name => ({ name, n: String(U.filter(u => u[2] === name).length), cur: s.role === name ? 'true' : 'false',
+      css: s.role === name ? 'background:#ECFDEE;box-shadow:inset 4px 0 0 #1B9C05' : 'background:#fff', pick: () => this.setState({ role: name }) }));
+    const isAdmin = s.role === 'Administrator';
+    const cur = s.perms[s.role] || {};
+    const setRow = (key, list) => this.setState({ perms: { ...s.perms, [s.role]: { ...cur, [key]: list } } });
+    const grid = SCR.map(([key, screen, appl]) => {
+      const al = appl.split(','); const have = isAdmin ? al : (cur[key] || []);
+      const cells = COLS.map(c => ({ has: al.includes(c), none: !al.includes(c), on: have.includes(c), dis: isAdmin, aria: screen + ' ' + c,
+        toggle: () => {
+          let next;
+          if (have.includes(c)) next = c === 'View' ? [] : have.filter(x => x !== c);
+          else next = Array.from(new Set([...have, c, 'View']));
+          setRow(key, next);
+        } }));
+      const all = al.every(a => have.includes(a));
+      cells.push({ has: true, none: false, on: all, dis: isAdmin, aria: screen + ' all', toggle: () => setRow(key, all ? [] : al) });
+      return { screen, cells };
+    });
+    const cols = [...COLS, 'All'].map(n => ({ n }));
+    const tabs = [['users', 'Users'], ['roles', 'Roles and permissions']].map(([id, label]) => ({ label, on: s.tab === id ? 'true' : 'false',
+      css: s.tab === id ? 'background:#1B9C05;color:#FFFFFF' : 'background:transparent;color:#334155', pick: () => this.setState({ tab: id }) }));
+    return { tabs, isUsers: s.tab === 'users', isRoles: s.tab === 'roles', users, roles, grid, cols, roleName: s.role,
+      roleNote: isAdmin ? 'Administrator always has everything and cannot be changed' : 'Delete a role only when nobody has it' };
+  }
+}
+</script>
+</body>
+</html>

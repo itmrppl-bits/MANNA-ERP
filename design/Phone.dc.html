@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Manna ERP on phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F172A;background:#F6F8F6}
+a{color:#157A04}a:hover{color:#0F5C03}
+.nav{display:block;padding:9px 12px;border-radius:8px;color:#334155;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#ECFDEE;color:#0F172A}
+.nav.on{background:#1B9C05;color:#FFFFFF;font-weight:600}
+.sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748B;padding:16px 12px 4px;font-weight:600}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:0;background:#1B9C05;color:#FFFFFF;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{background:#168304;color:#FFFFFF}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn2:hover{background:#F6F8F6;color:#0F172A}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;background:#F8FAF8;border-bottom:1px solid #E2E8F0;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #F1F5F9;white-space:nowrap}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.lbl{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px}
+.in{width:100%;box-sizing:border-box;height:40px;border:1px solid #CBD5E1;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;background:#fff;color:#0F172A}
+.tb{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;color:#334155;text-decoration:none}
+.tb:hover{background:#ECFDEE;color:#0F172A}
+.crumb{font-size:13px;color:#64748B;margin-top:4px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:#F6F8F6;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #E2E8F0">
+<button type="button" class="tb" aria-label="Open menu" onClick="{{ openMenu }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg></button>
+<div style="font-weight:700;font-size:16px;flex:1">Dashboard</div>
+<a class="tb" href="Approvals.dc.html" aria-label="Approval requests, 3 waiting"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#DC2626;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span></a>
+</div>
+<div style="padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto">
+<div class="crumb" style="margin:0">Home / Dashboard</div>
+<div style="background:#ECFDEE;border:1px solid #A7F3B0;border-radius:12px;padding:14px"><div style="font-weight:700">Welcome back, anil</div><div style="font-size:13px;color:#334155;margin-top:4px">Kerala branch · 1 approved draft to add</div></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<div class="card" style="padding:12px"><div style="font-size:12px;color:#64748B">Sales orders</div><div style="font-size:18px;font-weight:700;margin-top:4px">₹82.4 L</div></div>
+<div class="card" style="padding:12px"><div style="font-size:12px;color:#64748B">Invoiced</div><div style="font-size:18px;font-weight:700;margin-top:4px">₹57.9 L</div></div>
+<div class="card" style="padding:12px"><div style="font-size:12px;color:#64748B">Collected</div><div style="font-size:18px;font-weight:700;margin-top:4px">₹41.6 L</div></div>
+<div class="card" style="padding:12px"><div style="font-size:12px;color:#64748B">Receivables</div><div style="font-size:18px;font-weight:700;margin-top:4px">₹16.3 L</div></div>
+</div>
+<div class="card" style="overflow:hidden"><div style="padding:12px 14px;font-weight:700;font-size:14px">Latest documents</div>
+<div style="overflow-x:auto"><table style="font-size:13px"><thead><tr><th>Document</th><th class="r">Total</th><th>Status</th></tr></thead><tbody>
+<tr><td>SO 18900453</td><td class="r">₹2,95,897</td><td><span class="tag" style="background:#EDE9FE;color:#5B21B6">Draft</span></td></tr>
+<tr><td>INV 18910218</td><td class="r">₹41,300</td><td><span class="tag" style="background:#FEF3C7;color:#92400E">Open</span></td></tr>
+<tr><td>SO 18900450</td><td class="r">₹96,760</td><td><span class="tag" style="background:#DBEAFE;color:#1E40AF">Open</span></td></tr>
+</tbody></table></div><div style="padding:8px 14px;font-size:12px;color:#64748B">Tables scroll inside their box</div></div>
+<a class="btn" href="SalesOrder.dc.html" style="justify-content:center;height:46px">+ Sales Order</a>
+</div>
+<sc-if value="{{ open }}" hint-placeholder-val="{{ false }}">
+<div aria-hidden="true" style="position:absolute;inset:0;background:rgba(15,23,42,.45)"></div>
+<nav aria-label="Main menu" style="position:absolute;top:0;left:0;bottom:0;width:290px;background:#fff;padding:14px 12px;box-sizing:border-box;overflow:auto;box-shadow:6px 0 24px rgba(15,23,42,.2)">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 6px 6px"><div style="width:34px;height:34px;border-radius:9px;background:#1B9C05;color:#FFFFFF;font-weight:700;display:flex;align-items:center;justify-content:center">M</div><div style="flex:1"><div style="font-weight:700">Manna ERP</div><div style="font-size:12px;color:#64748B">anil · Sales Executive</div></div><button type="button" class="tb" aria-label="Close menu" onClick="{{ closeMenu }}">✕</button></div>
+<div style="margin:8px 6px;padding:8px 12px;background:#F6F8F6;border-radius:8px;font-size:13px;color:#334155">Branch: <b>Kerala</b> <span style="color:#64748B">(fixed for you)</span></div>
+<div class="sec">Main</div><a class="nav on" href="Main.dc.html">Dashboard</a><a class="nav" href="Approvals.dc.html">Approval Requests</a>
+<div class="sec">Sales – A/R</div><a class="nav" href="SalesOrders.dc.html">Sales Orders</a><a class="nav" href="Invoices.dc.html">A/R Invoices</a>
+<div class="sec">Master Data</div><a class="nav" href="Customers.dc.html">Customers</a><a class="nav" href="Items.dc.html">Items</a>
+<div class="sec">Reports</div><a class="nav" href="Reports.dc.html">Sales Analysis</a><a class="nav" href="Reports.dc.html">Receivables Aging</a>
+<div style="margin-top:14px;padding:10px 12px;font-size:12px;color:#64748B">Only the screens your role may open are shown.</div>
+<a class="nav" href="SignIn.dc.html" style="color:#991B1B">Sign out</a>
+</nav>
+</sc-if>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { open: true }; }
+  renderVals() {
+    return { open: this.state.open, openMenu: () => this.setState({ open: true }), closeMenu: () => this.setState({ open: false }) };
+  }
+}
+</script>
+</body>
+</html>

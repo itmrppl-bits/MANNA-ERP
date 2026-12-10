@@ -1,0 +1,22 @@
+# packages
+node_modules/
+
+# build output
+dist/
+*.tsbuildinfo
+
+# secrets and local settings – never commit
+.env
+.env.*
+!.env.example
+*.local
+
+# editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# logs
+*.log
+npm-debug.log*

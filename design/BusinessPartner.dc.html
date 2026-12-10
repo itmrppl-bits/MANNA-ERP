@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add Business Partner</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F172A;background:#F6F8F6}
+a{color:#157A04}a:hover{color:#0F5C03}
+.nav{display:block;padding:9px 12px;border-radius:8px;color:#334155;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#ECFDEE;color:#0F172A}
+.nav.on{background:#1B9C05;color:#FFFFFF;font-weight:600}
+.sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748B;padding:16px 12px 4px;font-weight:600}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:0;background:#1B9C05;color:#FFFFFF;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{background:#168304;color:#FFFFFF}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn2:hover{background:#F6F8F6;color:#0F172A}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;background:#F8FAF8;border-bottom:1px solid #E2E8F0;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #F1F5F9;white-space:nowrap}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.lbl{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px}
+.in{width:100%;box-sizing:border-box;height:40px;border:1px solid #CBD5E1;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;background:#fff;color:#0F172A}
+.tb{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;color:#334155;text-decoration:none}
+.tb:hover{background:#ECFDEE;color:#0F172A}
+.crumb{font-size:13px;color:#64748B;margin-top:4px}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:wrap;align-items:stretch">
+<nav aria-label="Main menu" style="flex:1 1 220px;background:#fff;border-right:1px solid #E2E8F0;padding:18px 12px;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 12px 6px"><div style="width:34px;height:34px;border-radius:9px;background:#1B9C05;color:#FFFFFF;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center">M</div><div><div style="font-weight:700;font-size:16px">Manna ERP</div><div style="font-size:12px;color:#64748B">TEST company</div></div></div>
+<div class="sec">Main</div>
+<a class="nav" href="Main.dc.html">Dashboard</a>
+<a class="nav" href="Approvals.dc.html">Approval Requests</a>
+<a class="nav" href="RTBoard.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Retreading</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="SalesQuotation.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Sales – A/R</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="PurchaseOrder.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Purchasing – A/P</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Payments.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Banking</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Stock.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Inventory</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BOM.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Production</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="GLAccounts.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Financials</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<div class="sec">Master Data</div>
+<a class="nav on" href="BusinessPartners.dc.html">Business Partners</a>
+<a class="nav" href="Customers.dc.html">Customers</a>
+<a class="nav" href="Items.dc.html">Items</a>
+<a class="nav" href="Reports.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Reports</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Users.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Administration</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+</nav>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:10px 32px;background:#fff;border-bottom:1px solid #E2E8F0">
+<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#475569;font-weight:600">Branch<select class="in" style="width:160px;height:36px"><option>All branches</option><option>Kerala</option><option>Gujarat</option></select></label>
+<a class="tb" href="Approvals.dc.html" aria-label="Approval requests, 3 waiting"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#DC2626;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span></a>
+<div style="display:flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid #E2E8F0"><div style="width:34px;height:34px;border-radius:50%;background:#ECFDEE;color:#157A04;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px">A</div><div style="font-size:13px;line-height:1.3"><div style="font-weight:600">admin</div><div style="color:#64748B">Administrator</div></div><a class="tb" href="SignIn.dc.html" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg></a></div>
+</div>
+<main style="padding:26px 32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+<header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px">
+<div><h1 style="margin:0;font-size:26px;font-weight:700">Business Partner – Add</h1><div class="crumb">Home / Master Data / <a href="BusinessPartners.dc.html">Business Partners</a> / Add · <span style="font-family:ui-monospace,monospace;font-size:12px;background:#F1F5F9;border-radius:4px;padding:1px 6px;color:#334155">SAP OCRD · CRD1 · OCPR</span></div></div>
+</header>
+<section class="card" style="padding:20px 24px;display:flex;flex-wrap:wrap;gap:20px 48px">
+<div style="flex:1 1 440px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px 14px;align-items:center;font-size:14px">
+<label for="ty" style="color:#475569;font-weight:600">Type</label><select id="ty" class="in" style="height:36px" value="{{ type }}" onChange="{{ setType }}"><option value="C">Customer</option><option value="S">Vendor</option><option value="L">Lead</option></select>
+<span style="color:#475569;font-weight:600">Code</span><div style="display:flex;gap:8px;align-items:center"><input class="in" style="height:36px;width:140px;font-family:ui-monospace,monospace" value="{{ code }}" readonly aria-label="Code"><span style="font-size:12px;color:#64748B">Next in series {{ series }}</span></div>
+<label for="nm" style="color:#475569;font-weight:600">Name</label><input id="nm" class="in" style="height:36px" value="Kannur Home Builders">
+<label for="gr" style="color:#475569;font-weight:600">Group</label><select id="gr" class="in" style="height:36px"><option>Contractors</option><option>Dealers</option><option>Distributors</option><option>Retail</option></select>
+<label for="br" style="color:#475569;font-weight:600">Branches</label><select id="br" class="in" style="height:36px"><option>Kerala</option><option>Gujarat</option><option>Kerala and Gujarat</option></select>
+</div>
+<div style="flex:1 1 300px;background:#F8FAF8;border:1px solid #E2E8F0;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;font-size:14px">
+<div style="display:flex;justify-content:space-between"><span style="color:#475569">Account balance</span><b>₹0.00</b></div>
+<div style="display:flex;justify-content:space-between"><span style="color:#475569">Open orders</span><span>₹0.00</span></div>
+<div style="display:flex;justify-content:space-between"><span style="color:#475569">Open deliveries</span><span>₹0.00</span></div>
+<label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:600"><input type="checkbox" checked="{{ active }}" onChange="{{ toggleActive }}" style="width:18px;height:18px;accent-color:#157A04">Active</label>
+</div>
+</section>
+<section class="card" style="overflow:hidden">
+<div role="tablist" aria-label="Business partner sections" style="display:flex;flex-wrap:wrap;gap:4px;padding:10px 14px 0;border-bottom:1px solid #E2E8F0">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" style="height:40px;padding:0 14px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;cursor:pointer;{{ t.css }}">{{ t.label }}</button></sc-for>
+</div>
+<sc-if value="{{ isGeneral }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-wrap:wrap;gap:16px 20px;padding:20px 24px">
+<div style="flex:1 1 220px"><label class="lbl" for="ph">Phone</label><input id="ph" class="in" value="0497 270 1144"></div>
+<div style="flex:1 1 220px"><label class="lbl" for="mb">Mobile</label><input id="mb" class="in" value="99610 70031"></div>
+<div style="flex:1 1 260px"><label class="lbl" for="em">E-mail</label><input id="em" class="in" type="email" value="accounts@kannurhomes.in"></div>
+<div style="flex:1 1 220px"><label class="lbl" for="se">Sales employee</label><select id="se" class="in"><option>Anil Kumar</option><option>Meera Nair</option><option>Ravi Patel</option></select></div>
+<div style="flex:1 1 220px"><label class="lbl" for="ch">Source</label><select id="ch" class="in"><option>Site visit</option><option>Referral</option><option>Phone enquiry</option></select></div>
+</div>
+</sc-if>
+<sc-if value="{{ isContacts }}" hint-placeholder-val="{{ false }}">
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Contact</th><th>Position</th><th>Mobile</th><th>E-mail</th><th>Default</th></tr></thead>
+<tbody><tr><td style="font-weight:600">Rajesh Nambiar</td><td>Owner</td><td>99610 70031</td><td>rajesh@kannurhomes.in</td><td><span class="tag" style="background:#DCFCE7;color:#166534">Default</span></td></tr>
+<tr><td style="font-weight:600">Shibu P</td><td>Site engineer</td><td>94470 66210</td><td>–</td><td></td></tr></tbody></table></div>
+<div style="padding:12px 20px"><button type="button" class="btn2">+ Add contact person</button></div>
+</sc-if>
+<sc-if value="{{ isAddress }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-wrap:wrap;gap:20px;padding:20px 24px">
+<div style="flex:1 1 360px;display:flex;flex-direction:column;gap:12px"><div style="font-weight:700">Bill to</div>
+<div><label class="lbl" for="a1">Street</label><input id="a1" class="in" value="Building 4, South Bazar Road"></div>
+<div style="display:flex;gap:12px"><div style="flex:1"><label class="lbl" for="a2">City</label><input id="a2" class="in" value="Kannur"></div><div style="flex:1"><label class="lbl" for="a3">PIN</label><input id="a3" class="in" value="670002"></div></div>
+<div><label class="lbl" for="st">State</label><select id="st" class="in" value="{{ state }}" onChange="{{ setState }}"><option value="32">32 – Kerala</option><option value="24">24 – Gujarat</option><option value="29">29 – Karnataka</option><option value="33">33 – Tamil Nadu</option></select></div>
+</div>
+<div style="flex:1 1 360px;display:flex;flex-direction:column;gap:12px"><div style="font-weight:700">Ship to</div>
+<label style="display:flex;align-items:center;gap:8px;font-size:14px"><input type="checkbox" checked style="width:18px;height:18px;accent-color:#157A04">Same as bill to</label>
+<div style="font-size:13px;color:#475569;background:#F6F8F6;border-radius:8px;padding:10px 12px">Tax on documents: <b>{{ taxRule }}</b>. It is worked out from this state and the branch's state.</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ isPayment }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-wrap:wrap;gap:16px 20px;padding:20px 24px">
+<div style="flex:1 1 200px"><label class="lbl" for="pt">Payment terms</label><select id="pt" class="in"><option>Net 30 days</option><option>Net 15 days</option><option>Net 45 days</option><option>Cash</option></select></div>
+<div style="flex:1 1 200px"><label class="lbl" for="pl">Price list</label><select id="pl" class="in"><option>Contractor</option><option>Dealer</option><option>Distributor</option><option>Retail</option></select></div>
+<div style="flex:1 1 200px"><label class="lbl" for="cl">Credit limit (₹)</label><input id="cl" class="in" style="text-align:right" value="5,00,000"></div>
+<div style="flex:1 1 200px"><label class="lbl" for="cm">Commitment limit (₹)</label><input id="cm" class="in" style="text-align:right" value="6,00,000"></div>
+<div style="flex:1 1 160px"><label class="lbl" for="dc">Discount %</label><input id="dc" class="in" style="text-align:right" value="0"></div>
+<div style="flex:1 1 100%;font-size:12px;color:#64748B">Orders that take balance + open orders over the credit limit go for approval (SO-CrAmt_Exceed).</div>
+</div>
+</sc-if>
+<sc-if value="{{ isTax }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-wrap:wrap;gap:16px 20px;padding:20px 24px">
+<div style="flex:1 1 200px"><label class="lbl" for="gt">GST type</label><select id="gt" class="in"><option>Regular</option><option>Composition</option><option>Unregistered</option><option>SEZ</option></select></div>
+<div style="flex:2 1 300px"><label class="lbl" for="gs">GSTIN</label><input id="gs" class="in" style="font-family:ui-monospace,monospace;text-transform:uppercase;{{ gstCss }}" value="{{ gstin }}" onChange="{{ setGstin }}" aria-invalid="{{ gstBad }}" maxlength="15">
+<div style="font-size:12px;margin-top:5px;font-weight:600;{{ gstMsgCss }}">{{ gstMsg }}</div></div>
+<div style="flex:1 1 200px"><span class="lbl">PAN (from GSTIN)</span><div style="height:40px;display:flex;align-items:center;font-family:ui-monospace,monospace;font-size:14px">{{ pan }}</div></div>
+<div style="flex:1 1 240px"><span class="lbl">Control account</span><div style="height:40px;display:flex;align-items:center;font-size:14px">{{ ctrl }}</div></div>
+</div>
+</sc-if>
+</section>
+<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">
+<div style="display:flex;gap:10px"><button type="button" class="btn" disabled="{{ cantAdd }}" style="{{ addCss }}">Add</button><a class="btn2" href="BusinessPartners.dc.html">Cancel</a></div>
+<div style="font-size:13px;color:#64748B">Checked on Add: name and group filled · valid GSTIN for its state · code not used before</div>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1150}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { type: 'C', tab: 'tax', state: '32', gstin: '32AAKFK7781R1ZX', active: true }; }
+  renderVals() {
+    const s = this.state;
+    const SER = { C: ['C', 10041], S: ['V', 30025], L: ['L', 40004] };
+    const g = s.gstin.trim().toUpperCase();
+    const fmt = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g);
+    const stateOk = g.slice(0, 2) === s.state;
+    let gstMsg, ok;
+    if (!g) { gstMsg = 'Leave empty only for Unregistered.'; ok = true; }
+    else if (!fmt) { gstMsg = 'GSTIN must be 15 characters, like 32AAKFK7781R1ZX.'; ok = false; }
+    else if (!stateOk) { gstMsg = 'GSTIN starts with ' + g.slice(0, 2) + ' but the bill-to state is ' + s.state + '.'; ok = false; }
+    else { gstMsg = 'Valid GSTIN for state ' + s.state + '.'; ok = true; }
+    const tabs = [['general', 'General'], ['contacts', 'Contact Persons'], ['address', 'Addresses'], ['payment', 'Payment Terms'], ['tax', 'Accounting & GST']].map(([id, label]) => ({ label,
+      on: s.tab === id ? 'true' : 'false', css: s.tab === id ? 'color:#0F172A;box-shadow:inset 0 -3px 0 #1B9C05' : 'color:#64748B', pick: () => this.setState({ tab: id }) }));
+    return {
+      tabs, type: s.type, code: SER[s.type][0] + SER[s.type][1], series: SER[s.type][0] + '…',
+      isGeneral: s.tab === 'general', isContacts: s.tab === 'contacts', isAddress: s.tab === 'address', isPayment: s.tab === 'payment', isTax: s.tab === 'tax',
+      state: s.state, taxRule: s.state === '32' ? 'CGST + SGST for the Kerala branch, IGST for Gujarat' : 'IGST (other state)',
+      gstin: s.gstin, gstMsg, gstBad: ok ? 'false' : 'true',
+      gstCss: ok ? '' : 'border-color:#DC2626', gstMsgCss: ok ? 'color:#166534' : 'color:#B91C1C',
+      pan: fmt ? g.slice(2, 12) : '–', ctrl: s.type === 'S' ? '210100 – Accounts Payable' : '120100 – Accounts Receivable',
+      active: s.active, cantAdd: !ok, addCss: ok ? '' : 'opacity:.45;cursor:not-allowed',
+      setType: e => this.setState({ type: e.target.value }), setState: e => this.setState({ state: e.target.value }),
+      setGstin: e => this.setState({ gstin: e.target.value }), toggleActive: () => this.setState({ active: !s.active })
+    };
+  }
+}
+</script>
+</body>
+</html>

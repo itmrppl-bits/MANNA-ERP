@@ -1,0 +1,406 @@
+import {
+  BusinessPartner, CuringBatch, Item, JobCard, RetreadDelivery, RetreadOrder,
+  RT_BATCH_SIZE, RT_CYCLE_MINUTES, RT_PROCESSES, RT_STAGE, RT_STAGES,
+} from '../models/index.js';
+import { bad, notFound, num, toDate, today } from '../lib/util.js';
+import { nextSlip } from './numbering.js';
+import { audit } from './audit.js';
+import { createDocument } from './documents.js';
+
+export const SERVICE_ITEM = { Cold: 'SRV-RT-COLD', Hot: 'SRV-RT-HOT' };
+const FALLBACK_RATE = { Cold: 4200, Hot: 3400 };
+const ref = (kind, id) => ({ kind: `rt-${kind}`, id });
+
+/** Rate per tyre for a customer, from the retread service items and the customer's price list. */
+export async function retreadRates(customerCode) {
+  const bp = customerCode ? await BusinessPartner.findOne({ code: customerCode }).lean() : null;
+  const items = await Item.find({ code: { $in: Object.values(SERVICE_ITEM) } }).lean();
+  const out = {};
+  for (const p of RT_PROCESSES) {
+    const item = items.find((i) => i.code === SERVICE_ITEM[p]);
+    const price = num(item?.prices?.[bp?.priceList]) || num(Object.values(item?.prices || {})[0]);
+    out[p] = price || FALLBACK_RATE[p];
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------ order form */
+
+export async function saveOrder(input, req, orderNo) {
+  const bp = await BusinessPartner.findOne({ code: String(input.customerCode || '').trim(), type: 'customer' }).lean();
+  if (!bp) throw bad('Choose a customer', { field: 'customerCode' });
+  if (!bp.active) throw bad(`${bp.code} – ${bp.name} is switched off`, { field: 'customerCode' });
+  const orderDate = toDate(input.orderDate, 'Order date') || today();
+  const promisedDate = toDate(input.promisedDate, 'Promised delivery') || orderDate;
+  if (promisedDate < orderDate) throw bad('Promised delivery cannot be before the order date', { field: 'promisedDate' });
+  const collectBy = input.collectBy === 'walkin' ? 'walkin' : 'pickup';
+  if (collectBy === 'pickup' && !String(input.pickupAddress || '').trim()) throw bad('Type the pick-up address', { field: 'pickupAddress' });
+
+  const raw = (Array.isArray(input.tyres) ? input.tyres : []).filter((t) => t && String(t.size || '').trim());
+  if (!raw.length) throw bad('Add at least one tyre with its size');
+  const rates = await retreadRates(bp.code);
+  const tyres = raw.map((t, i) => {
+    const process = t.process === 'Hot' ? 'Hot' : 'Cold';
+    return {
+      n: i + 1, size: String(t.size).trim(), brand: String(t.brand || '').trim(), serial: String(t.serial || '').trim(),
+      pattern: String(t.pattern || '').trim(), process, rate: rates[process], received: false,
+    };
+  });
+
+  const fields = {
+    branch: req.user.branch !== 'All branches' ? req.user.branch : (input.branch || bp.branch),
+    customerCode: bp.code, customerName: bp.name, phone: input.phone || bp.phone, orderDate, promisedDate, collectBy,
+    pickupAddress: collectBy === 'pickup' ? String(input.pickupAddress).trim() : undefined,
+    instructions: input.instructions || undefined, tyres,
+  };
+
+  if (orderNo) {
+    const order = await RetreadOrder.findOne({ orderNo });
+    if (!order) throw notFound(`Order ${orderNo}`);
+    if (order.status !== 'Planned' && order.status !== 'Draft') throw bad(`Order ${orderNo} is already collected and cannot be changed`);
+    Object.assign(order, fields, { status: 'Planned' });
+    await order.save();
+    await audit(req, 'Update', `Retread Order ${orderNo}`, `${tyres.length} tyres for ${bp.name}.`, ref('order', orderNo), order.branch);
+    return order;
+  }
+  const no = await nextSlip('RO');
+  const order = await RetreadOrder.create({ orderNo: no, status: 'Planned', ...fields, createdBy: req.user.username });
+  const cold = tyres.filter((t) => t.process === 'Cold').length;
+  await audit(req, 'Add', `Retread Order ${no}`, `${tyres.length} tyres for ${bp.name} (${cold} cold, ${tyres.length - cold} hot).`, ref('order', no), order.branch);
+  return order;
+}
+
+export async function cancelOrder(orderNo, req) {
+  const order = await RetreadOrder.findOne({ orderNo });
+  if (!order) throw notFound(`Order ${orderNo}`);
+  if (order.status !== 'Planned' && order.status !== 'Draft') throw bad('Tyres are already collected; the order cannot be cancelled');
+  order.status = 'Cancelled';
+  await order.save();
+  await audit(req, 'Cancel', `Retread Order ${orderNo}`, 'Cancelled before collection.', ref('order', orderNo), order.branch);
+  return order;
+}
+
+/* ------------------------------------------------------------ collection */
+
+/** Tick the tyres that came in. Each received tyre gets its own Job Card and waits for inspection. */
+export async function collectOrder(orderNo, input, req) {
+  const order = await RetreadOrder.findOne({ orderNo });
+  if (!order) throw notFound(`Order ${orderNo}`);
+  if (!['Planned', 'Collected', 'In production'].includes(order.status)) throw bad(`Order ${orderNo} is ${order.status.toLowerCase()}`);
+  const ticks = new Map((Array.isArray(input.tyres) ? input.tyres : []).map((t) => [num(t.n), t]));
+
+  if (!order.slip?.no) {
+    order.slip = {
+      no: await nextSlip('CL'), at: new Date(),
+      from: input.from || order.pickupAddress || 'Brought in by customer',
+      vehicle: input.vehicle || undefined, driver: input.driver || undefined,
+      receivedBy: input.receivedBy || req.user.name,
+    };
+  }
+  let made = 0;
+  for (const t of order.tyres) {
+    const tick = ticks.get(t.n);
+    if (!tick) continue;
+    if (tick.damage !== undefined) t.damage = String(tick.damage || '').trim() || 'None';
+    if (!t.jobCard && tick.serial) t.serial = String(tick.serial).trim();
+    if (tick.received && !t.jobCard) {
+      if (!t.serial) throw bad(`Tyre ${t.n}: type the serial number before receiving it`);
+      const jobNo = await nextSlip('JC');
+      await JobCard.create({
+        jobNo, branch: order.branch, orderNo, collectionNo: order.slip.no, customerCode: order.customerCode, customerName: order.customerName,
+        size: t.size, brand: t.brand, serial: t.serial, pattern: t.pattern, process: t.process, rate: t.rate,
+        promisedDate: order.promisedDate, stage: RT_STAGE.collected, status: 'Open',
+        inspection: { checks: { bead: false, side: false, belt: false, sep: false, ply: false }, notes: t.damage && t.damage !== 'None' ? `Seen at collection: ${t.damage}` : '' },
+      });
+      t.received = true;
+      t.jobCard = jobNo;
+      made += 1;
+    }
+  }
+  const got = order.tyres.filter((t) => t.received).length;
+  if (!got) throw bad('Tick at least one tyre as received');
+  order.status = 'In production';
+  await order.save();
+  if (made) {
+    await audit(req, 'Add', `Collection ${order.slip.no}`, `${got} of ${order.tyres.length} tyres of order ${orderNo} received. ${made} job card${made > 1 ? 's' : ''} opened.`, ref('order', orderNo), order.branch);
+  }
+  return order;
+}
+
+/* -------------------------------------------------------------- job card */
+
+async function loadCard(jobNo) {
+  const jc = await JobCard.findOne({ jobNo });
+  if (!jc) throw notFound(`Job Card ${jobNo}`);
+  return jc;
+}
+
+export async function saveInspection(jobNo, input, req) {
+  const jc = await loadCard(jobNo);
+  if (jc.status !== 'Open' || jc.stage > RT_STAGE.inspection) {
+    throw bad(`Job Card ${jobNo} has left inspection; its inspection can no longer be changed`);
+  }
+  const decision = ['accept', 'repair', 'reject'].includes(input.decision) ? input.decision : null;
+  const c = input.checks || {};
+  jc.inspection = {
+    dot: input.dot || undefined,
+    timesRetreaded: input.timesRetreaded === '' || input.timesRetreaded === undefined ? undefined : num(input.timesRetreaded),
+    treadLeft: input.treadLeft === '' || input.treadLeft === undefined ? undefined : num(input.treadLeft),
+    injuries: input.injuries === '' || input.injuries === undefined ? undefined : num(input.injuries),
+    checks: { bead: !!c.bead, side: !!c.side, belt: !!c.belt, sep: !!c.sep, ply: !!c.ply },
+    notes: input.notes || undefined,
+    decision,
+    rejectReason: decision === 'reject' ? String(input.rejectReason || '').trim() : undefined,
+    by: req.user.name, at: new Date(),
+  };
+  if (decision === 'reject') {
+    if (!jc.inspection.rejectReason) throw bad('Say why the tyre is rejected; the reason is printed on the delivery form', { field: 'rejectReason' });
+    jc.status = 'Rejected';
+    jc.stage = RT_STAGE.ready;
+  } else if (decision) {
+    jc.stage = RT_STAGE.buffing;
+  } else {
+    jc.stage = RT_STAGE.inspection;
+  }
+  await jc.save();
+  const what = decision === 'reject' ? `Rejected at inspection: ${jc.inspection.rejectReason}. Not charged.`
+    : decision ? `Inspection: ${decision === 'repair' ? 'accepted with repair' : 'accepted'}. Sent to Buffing.` : 'Inspection details saved.';
+  await audit(req, decision === 'reject' ? 'Reject' : 'Update', `Job Card ${jobNo}`, what, ref('job', jobNo), jc.branch);
+  return jc;
+}
+
+/** Finish the current stage and open the next one. */
+export async function advanceJobCard(jobNo, input, req) {
+  const jc = await loadCard(jobNo);
+  if (jc.status !== 'Open') throw bad(`Job Card ${jobNo} is ${jc.status.toLowerCase()}`);
+  const s = jc.stage;
+  if (s === RT_STAGE.collected) {
+    jc.stage = RT_STAGE.inspection;
+  } else if (s === RT_STAGE.inspection) {
+    throw bad(`Open Job Card ${jobNo} and record the inspection decision first`);
+  } else if (s >= RT_STAGE.buffing && s <= RT_STAGE.building) {
+    jc.stageLog.push({ stage: RT_STAGES[s], detail: input?.detail || undefined, operator: input?.operator || req.user.name, at: new Date() });
+    jc.stage = s + 1;
+  } else if (s === RT_STAGE.curing) {
+    if (jc.curingBatch) throw bad(`Job Card ${jobNo} is in curing batch ${jc.curingBatch}. Finish the batch on the Curing screen.`);
+    jc.stageLog.push({ stage: 'Curing', detail: input?.detail || `${jc.process} cure, no batch recorded`, operator: input?.operator || req.user.name, at: new Date() });
+    jc.stage = RT_STAGE.ready;
+    jc.status = 'Ready';
+  } else {
+    throw bad(`Job Card ${jobNo} is ready. Send it back to the customer from Deliveries.`);
+  }
+  await jc.save();
+  await audit(req, 'Update', `Job Card ${jobNo}`, `${RT_STAGES[s]} done → ${RT_STAGES[jc.stage]}.`, ref('job', jobNo), jc.branch);
+  return jc;
+}
+
+/** Undo the last finished shop-floor stage (ticked by mistake). */
+export async function stepBackJobCard(jobNo, req) {
+  const jc = await loadCard(jobNo);
+  if (jc.status !== 'Open') throw bad(`Job Card ${jobNo} is ${jc.status.toLowerCase()}`);
+  if (jc.stage <= RT_STAGE.buffing || jc.stage > RT_STAGE.curing) throw bad('There is no finished stage to undo');
+  if (jc.curingBatch) throw bad(`Take the tyre out of curing batch ${jc.curingBatch} first`);
+  jc.stageLog.pop();
+  jc.stage -= 1;
+  await jc.save();
+  await audit(req, 'Update', `Job Card ${jobNo}`, `Back to ${RT_STAGES[jc.stage]} (stage un-ticked).`, ref('job', jobNo), jc.branch);
+  return jc;
+}
+
+/* ---------------------------------------------------------------- curing */
+
+const BATCH_PREFIX = { Cold: 'CB', Hot: 'HB' };
+const BATCH_KIND = { Cold: 'precured tread', Hot: 'mould cure' };
+
+/** The batch a chamber is loading or curing; a new empty one is opened when the last is done. */
+async function chamberBatch(process) {
+  if (!RT_PROCESSES.includes(process)) throw bad('Process must be Cold or Hot');
+  let b = await CuringBatch.findOne({ process, status: { $in: ['Loading', 'Curing'] } }).sort({ createdAt: -1 });
+  if (!b) b = await CuringBatch.create({ batchNo: await nextSlip(BATCH_PREFIX[process], 3), process, status: 'Loading', jobCards: [] });
+  return b;
+}
+
+export async function curingState() {
+  const chambers = [];
+  for (const process of RT_PROCESSES) {
+    const b = await chamberBatch(process);
+    const cards = await JobCard.find({ jobNo: { $in: b.jobCards } }).select('jobNo size customerName brand').lean();
+    chambers.push({
+      process, name: `${process} cure chamber`, batchNo: b.batchNo, kind: BATCH_KIND[process], status: b.status,
+      startedAt: b.startedAt, readyAt: b.readyAt,
+      tyres: b.jobCards.map((jobNo) => cards.find((c) => c.jobNo === jobNo) || { jobNo }),
+    });
+  }
+  const waiting = await JobCard.find({ status: 'Open', stage: RT_STAGE.curing, curingBatch: null })
+    .select('jobNo size customerName process promisedDate brand').sort({ promisedDate: 1, jobNo: 1 }).lean();
+  return { chambers, waiting, capacity: RT_BATCH_SIZE, cycleMinutes: RT_CYCLE_MINUTES };
+}
+
+export async function addToBatch(process, jobNo, req) {
+  const b = await chamberBatch(process);
+  if (b.status !== 'Loading') throw bad(`${process} chamber is curing batch ${b.batchNo}. Wait until it is finished.`);
+  if (b.jobCards.length >= RT_BATCH_SIZE) throw bad(`Batch ${b.batchNo} is full (${RT_BATCH_SIZE} tyres)`);
+  const jc = await loadCard(jobNo);
+  if (jc.status !== 'Open' || jc.stage !== RT_STAGE.curing) throw bad(`Job Card ${jobNo} is not waiting to cure`);
+  if (jc.process !== process) throw bad(`Job Card ${jobNo} is a ${jc.process.toLowerCase()} cure tyre; cold and hot can't mix`);
+  if (jc.curingBatch) throw bad(`Job Card ${jobNo} is already in batch ${jc.curingBatch}`);
+  b.jobCards.push(jobNo);
+  await b.save();
+  jc.curingBatch = b.batchNo;
+  await jc.save();
+  await audit(req, 'Update', `Curing batch ${b.batchNo}`, `Job Card ${jobNo} loaded (${b.jobCards.length} of ${RT_BATCH_SIZE}).`, ref('curing', b.batchNo), jc.branch);
+}
+
+export async function removeFromBatch(process, jobNo, req) {
+  const b = await chamberBatch(process);
+  if (b.status !== 'Loading') throw bad(`Batch ${b.batchNo} is already curing`);
+  if (!b.jobCards.includes(jobNo)) throw bad(`Job Card ${jobNo} is not in batch ${b.batchNo}`);
+  b.jobCards = b.jobCards.filter((j) => j !== jobNo);
+  await b.save();
+  await JobCard.updateOne({ jobNo }, { $set: { curingBatch: null } });
+  await audit(req, 'Update', `Curing batch ${b.batchNo}`, `Job Card ${jobNo} taken out.`, ref('curing', b.batchNo));
+}
+
+export async function startBatch(process, req) {
+  const b = await chamberBatch(process);
+  if (b.status !== 'Loading') throw bad(`Batch ${b.batchNo} is already curing`);
+  if (!b.jobCards.length) throw bad('Load at least one tyre before starting the batch');
+  b.status = 'Curing';
+  b.startedAt = new Date();
+  b.readyAt = new Date(b.startedAt.getTime() + RT_CYCLE_MINUTES * 60000);
+  b.startedBy = req.user.name;
+  await b.save();
+  await audit(req, 'Update', `Curing batch ${b.batchNo}`, `Started with ${b.jobCards.length} tyres. Heat-up 2½ h + cure 3 h.`, ref('curing', b.batchNo));
+  return b;
+}
+
+/** Take the batch out of the chamber: every tyre in it becomes Ready for delivery. */
+export async function finishBatch(process, input, req) {
+  const b = await chamberBatch(process);
+  if (b.status !== 'Curing') throw bad(`${process} chamber has no batch curing`);
+  if (b.readyAt && new Date() < b.readyAt && !input?.force) {
+    throw bad(`Batch ${b.batchNo} is not due until ${b.readyAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}.`, { early: true });
+  }
+  const now = new Date();
+  const cards = await JobCard.find({ jobNo: { $in: b.jobCards } });
+  for (const jc of cards) {
+    jc.stageLog.push({ stage: 'Curing', detail: `${process} chamber – batch ${b.batchNo}`, operator: b.startedBy || req.user.name, at: now });
+    jc.stage = RT_STAGE.ready;
+    jc.status = 'Ready';
+    await jc.save();
+  }
+  b.status = 'Done';
+  b.finishedAt = now;
+  await b.save();
+  await audit(req, 'Update', `Curing batch ${b.batchNo}`, `Finished. ${cards.length} tyres ready for delivery.`, ref('curing', b.batchNo));
+  return b;
+}
+
+/* -------------------------------------------------------------- delivery */
+
+const resultOf = (jc) => (jc.status === 'Rejected' ? `Rejected – ${jc.inspection?.rejectReason || 'at inspection'}` : 'Retreaded');
+
+/** Orders that have tyres ready (or rejected) and not yet on a delivery form. */
+export async function deliverableOrders(branch) {
+  const f = { status: { $in: ['Ready', 'Rejected'] }, deliveryNo: null };
+  if (branch) f.branch = branch;
+  const cards = await JobCard.find(f).lean();
+  const byOrder = new Map();
+  for (const jc of cards) {
+    const o = byOrder.get(jc.orderNo) || { orderNo: jc.orderNo, customerName: jc.customerName, promisedDate: jc.promisedDate, ready: 0, rejected: 0 };
+    if (jc.status === 'Rejected') o.rejected += 1; else o.ready += 1;
+    byOrder.set(jc.orderNo, o);
+  }
+  const orders = await RetreadOrder.find({ orderNo: { $in: [...byOrder.keys()] } }).select('orderNo tyres').lean();
+  return [...byOrder.values()].map((o) => {
+    const all = orders.find((x) => x.orderNo === o.orderNo)?.tyres.filter((t) => t.jobCard).length || 0;
+    return { ...o, inShop: Math.max(0, all - o.ready - o.rejected) };
+  }).sort((a, b) => new Date(a.promisedDate) - new Date(b.promisedDate));
+}
+
+export async function createDelivery(input, req) {
+  const order = await RetreadOrder.findOne({ orderNo: String(input.orderNo || '').trim() });
+  if (!order) throw bad('Choose an order', { field: 'orderNo' });
+  const cards = await JobCard.find({ orderNo: order.orderNo, status: { $in: ['Ready', 'Rejected'] }, deliveryNo: null }).sort({ jobNo: 1 });
+  if (!cards.length) throw bad(`Order ${order.orderNo} has no tyres ready to go back yet`);
+  const deliveryNo = await nextSlip('DL');
+  const delivery = await RetreadDelivery.create({
+    deliveryNo, branch: order.branch, orderNo: order.orderNo, collectionNo: order.slip?.no,
+    customerCode: order.customerCode, customerName: order.customerName,
+    deliverTo: input.deliverTo || order.pickupAddress || 'Customer collects', date: toDate(input.date, 'Date') || today(),
+    vehicle: input.vehicle || order.slip?.vehicle, promisedDate: order.promisedDate, status: 'Loading',
+    tyres: cards.map((jc) => ({
+      jobNo: jc.jobNo, size: jc.size, brand: jc.brand, serial: jc.serial, pattern: jc.pattern,
+      result: resultOf(jc), process: jc.status === 'Rejected' ? '–' : jc.process, rate: jc.status === 'Rejected' ? 0 : jc.rate,
+      rejected: jc.status === 'Rejected', loaded: false,
+    })),
+    createdBy: req.user.username,
+  });
+  await JobCard.updateMany({ jobNo: { $in: cards.map((c) => c.jobNo) } }, { $set: { deliveryNo } });
+  await audit(req, 'Add', `Retread Delivery ${deliveryNo}`, `${cards.length} tyres of order ${order.orderNo} for ${order.customerName}.`, ref('delivery', deliveryNo), order.branch);
+  return delivery;
+}
+
+async function loadDelivery(deliveryNo) {
+  const d = await RetreadDelivery.findOne({ deliveryNo });
+  if (!d) throw notFound(`Delivery ${deliveryNo}`);
+  return d;
+}
+
+export async function updateDelivery(deliveryNo, input) {
+  const d = await loadDelivery(deliveryNo);
+  if (d.status !== 'Loading') throw bad(`Delivery ${deliveryNo} is already dispatched`);
+  if (input.loaded) for (const t of d.tyres) if (input.loaded[t.jobNo] !== undefined) t.loaded = !!input.loaded[t.jobNo];
+  if (input.vehicle !== undefined) d.vehicle = input.vehicle;
+  if (input.deliverTo !== undefined) d.deliverTo = input.deliverTo;
+  if (input.date) d.date = toDate(input.date, 'Date');
+  await d.save();
+  return d;
+}
+
+/**
+ * All tyres loaded → dispatch, and make the invoice. Only retreaded tyres are charged;
+ * rejected tyres are listed at zero with their reason.
+ */
+export async function invoiceDelivery(deliveryNo, req) {
+  const d = await loadDelivery(deliveryNo);
+  if (d.invoiceNo) throw bad(`Delivery ${deliveryNo} is already invoiced as ${d.invoiceNo}`);
+  const missing = d.tyres.filter((t) => !t.loaded).length;
+  if (missing) throw bad(`${missing} of ${d.tyres.length} tyres are not ticked as loaded yet`);
+
+  const charged = d.tyres.filter((t) => !t.rejected);
+  let invoice = null;
+  if (charged.length) {
+    const invoiceNo = await nextSlip('RI');
+    const patterns = new Map((await JobCard.find({ jobNo: { $in: d.tyres.map((t) => t.jobNo) } }).select('jobNo process').lean()).map((j) => [j.jobNo, j]));
+    invoice = await createDocument('arInvoice', {
+      bpCode: d.customerCode, branch: d.branch, postingDate: today(),
+      remarks: 'Warranty on retread workmanship as per our terms. Rejected tyres returned unworked.',
+      source: 'retread', sourceRef: { invoiceNo, orderNo: d.orderNo, deliveryNo: d.deliveryNo, collectionNo: d.collectionNo },
+      lines: d.tyres.map((t) => {
+        const proc = patterns.get(t.jobNo)?.process || 'Cold';
+        return {
+          itemCode: SERVICE_ITEM[proc],
+          description: t.rejected ? `${t.size} ${t.result.charAt(0).toLowerCase()}${t.result.slice(1)}` : `${proc} retread ${t.size}${t.pattern ? `, ${t.pattern}` : ''}`,
+          qty: 1, price: t.rejected ? 0 : t.rate, jobCard: t.jobNo, serial: t.serial,
+        };
+      }),
+    }, req, { skipApproval: true });
+    d.invoiceNo = invoiceNo;
+    d.invoiceDocNum = invoice.docNum;
+  }
+  d.status = 'Dispatched';
+  await d.save();
+  await JobCard.updateMany({ jobNo: { $in: d.tyres.map((t) => t.jobNo) } }, { $set: { stage: RT_STAGE.delivered, status: 'Delivered', invoiceNo: d.invoiceNo } });
+
+  const left = await JobCard.countDocuments({ orderNo: d.orderNo, status: { $ne: 'Delivered' } });
+  const order = await RetreadOrder.findOne({ orderNo: d.orderNo });
+  if (order && !left && order.tyres.every((t) => t.received)) {
+    order.status = d.invoiceNo ? 'Invoiced' : 'Delivered';
+    await order.save();
+  }
+  await audit(req, 'Update', `Retread Delivery ${deliveryNo}`,
+    `Dispatched ${d.tyres.length} tyres (${charged.length} retreaded, ${d.tyres.length - charged.length} rejected).${d.invoiceNo ? ` Invoice ${d.invoiceNo} made.` : ' Nothing to charge.'}`,
+    ref('delivery', deliveryNo), d.branch);
+  return { delivery: d, invoice };
+}

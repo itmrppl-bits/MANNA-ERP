@@ -1,0 +1,190 @@
+/**
+ * npm run smoke – starts the API on a spare port against the database in .env and calls every
+ * group of routes once. It reads only, except with --write, which also posts a sales order → delivery →
+ * invoice → payment and walks one retread order to its invoice (re-seed afterwards).
+ */
+import mongoose from 'mongoose';
+import { config } from '../src/config.js';
+import { createApp } from '../src/app.js';
+
+const write = process.argv.includes('--write');
+let base = '';
+let token = '';
+let failed = 0;
+
+async function call(method, path, body, { expect = 200, as } = {}) {
+  const res = await fetch(base + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(as ?? token ? { Authorization: `Bearer ${as ?? token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = await res.json().catch(() => ({}));
+  const ok = res.status === expect;
+  if (!ok) failed += 1;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${res.status} ${method.padEnd(4)} ${path}${ok ? '' : `  → ${JSON.stringify(json).slice(0, 300)}`}`);
+  return json;
+}
+const get = (path, opts) => call('GET', path, null, opts);
+const post = (path, body, opts) => call('POST', path, body || {}, opts);
+const put = (path, body, opts) => call('PUT', path, body || {}, opts);
+const login = async (username) => (await post('/auth/login', { username, password: config.seedPassword })).token;
+
+async function main() {
+  await mongoose.connect(config.mongoUri);
+  const server = createApp().listen(0);
+  base = `http://127.0.0.1:${server.address().port}/api`;
+
+  await get('/health');
+  await get('/auth/config');
+  await get('/dashboard', { expect: 401, as: '' });
+  await post('/auth/login', { username: 'admin', password: 'not-the-password' }, { expect: 401 });
+  await post('/auth/login', { username: 'suresh', password: config.seedPassword }, { expect: 401 });
+  token = await login('admin');
+  const me = await get('/auth/me');
+  const meta = await get('/auth/meta');
+  console.log(`     signed in as ${me.user?.username} (${me.user?.role}), approvals waiting ${me.approvalsWaiting}, doc types ${Object.keys(meta.docTypes || {}).length}`);
+
+  const dash = await get('/dashboard?period=90');
+  console.log('     dashboard', JSON.stringify(dash.kpis), dash.months?.map((m) => `${m.month}:${m.total}`).join(' '));
+  await get('/dashboard?period=30&branch=Gujarat');
+  for (const g of ['customer', 'item', 'month', 'employee']) await get(`/reports/sales?groupBy=${g}`);
+  const aging = await get('/reports/aging');
+  console.log('     aging', JSON.stringify(aging.buckets));
+
+  for (const type of Object.keys(meta.docTypes || {})) {
+    const list = await get(`/docs/${type}`);
+    const first = list.rows?.[0];
+    if (first) {
+      const one = await get(`/docs/${type}/${first.docNum}`);
+      console.log(`     ${one.label}: ${one.doc?.status}, total ${one.doc?.total}, journal ${one.journal?.length}, related ${one.related?.length}, copyTo ${one.meta?.copyTo?.map((c) => c.type)}`);
+    } else console.log(`     ${type}: none`);
+  }
+  await get('/docs/salesOrder?status=open&q=kochi');
+  await get('/docs/arInvoice?status=overdue');
+  await get('/docs/nothing', { expect: 400 });
+  await get('/copy-from/delivery?bp=C10021');
+  const appr = await get('/approvals');
+  console.log(`     approvals: ${appr.rows?.map((a) => `${a.doc} ${a.status}`).join('; ')}`);
+  for (const kind of ['incoming', 'outgoing']) {
+    const pays = await get(`/payments/${kind}`);
+    if (pays.rows?.[0]) await get(`/payments/${kind}/${pays.rows[0].docNum}`);
+  }
+  await get('/payments/incoming/open-invoices?bp=C10021');
+
+  await get('/business-partners');
+  await get('/business-partners?type=vendor');
+  await get('/business-partners/C10021');
+  await get('/customers');
+  await get('/items');
+  await get('/items/ITM-1001');
+  await get('/warehouses');
+  const stock = await get('/stock');
+  console.log('     stock', JSON.stringify(stock.kpis), `lines ${stock.lines?.length}, moves ${stock.movements?.length}`);
+  for (const t of ['goodsReceipt', 'goodsIssue', 'transfer', 'counting']) {
+    const list = await get(`/inventory-docs/${t}`);
+    if (list.rows?.[0]) await get(`/inventory-docs/${t}/${list.rows[0].docNum}`);
+  }
+  await get('/batches');
+  await get('/boms');
+  await get('/boms/FG-ADH20');
+  const pos = await get('/production-orders');
+  if (pos.rows?.[0]) await get(`/production-orders/${pos.rows[0].docNum}`);
+  const gl = await get('/gl-accounts');
+  const sum = (gl.accounts || gl.rows || []).filter((a) => a.type === 'Active').reduce((t, a) => t + a.balance, 0);
+  console.log(`     trial balance of active accounts adds to ${sum.toFixed(2)} (must be 0.00)`);
+  if (Math.abs(sum) > 0.01) failed += 1;
+  const jes = await get('/journal-entries');
+  if (jes.rows?.[0]) await get(`/journal-entries/${jes.rows[0].number}`);
+  await get('/posting-periods');
+  await get('/users');
+  await get('/audit');
+
+  await get('/retread/rates?customer=C10052');
+  const orders = await get('/retread/orders');
+  console.log(`     retread orders: ${orders.rows?.map((o) => `${o.orderNo} ${o.status}`).join('; ')}`);
+  await get(`/retread/orders/${orders.rows?.[0]?.orderNo}`);
+  const board = await get('/retread/board');
+  console.log(`     board: ${board.stages?.map((s, i) => `${s} ${board.cards.filter((c) => c.stage === i).length}`).join(', ')}`);
+  await get('/retread/job-cards');
+  await get(`/retread/job-cards/${board.cards?.[0]?.jobNo}`);
+  const curing = await get('/retread/curing');
+  console.log(`     curing: ${curing.chambers?.map((c) => `${c.batchNo} ${c.status} ${c.tyres.length}`).join(', ')}; waiting ${curing.waiting?.length}`);
+  const dels = await get('/retread/deliveries');
+  console.log(`     deliveries: ready ${dels.ready?.map((r) => r.orderNo)}; ${dels.rows?.map((d) => `${d.deliveryNo} ${d.status} ${d.invoiceNo || ''}`).join('; ')}`);
+  if (dels.rows?.[0]) await get(`/retread/deliveries/${dels.rows[0].deliveryNo}`);
+  const invs = await get('/retread/invoices');
+  if (invs.rows?.[0]) await get(`/retread/invoices/${invs.rows[0].invoiceNo}`);
+
+  // a one-branch user with a narrow role
+  const anil = await login('anil');
+  await get('/docs/salesOrder', { as: anil });
+  await get('/users', { as: anil, expect: 403 });
+  await post('/docs/arInvoice', { bpCode: 'C10021', lines: [{ itemCode: 'ITM-1001', qty: 1 }] }, { as: anil, expect: 403 });
+
+  if (write) {
+    console.log('--- write flow');
+    await post('/docs/salesOrder/preview', { bpCode: 'C10014', lines: [{ itemCode: 'ITM-1001', qty: 20 }, { itemCode: 'ITM-4502', qty: 100 }] });
+    await post('/docs/salesOrder', { bpCode: 'C10014', lines: [{ itemCode: 'NOPE', qty: 1 }, { itemCode: 'ITM-1001', qty: 0 }] }, { expect: 400 });
+    const so = (await post('/docs/salesOrder', { bpCode: 'C10014', lines: [{ itemCode: 'ITM-1001', qty: 20 }, { itemCode: 'ITM-4502', qty: 100 }] }, { expect: 201 })).doc;
+    await put(`/docs/salesOrder/${so.docNum}`, { remarks: 'Deliver before noon.', bpRef: 'MA/PO/77' });
+    const d1 = (await get(`/docs/salesOrder/${so.docNum}/copy-to/delivery`)).draft;
+    const dl = (await post('/docs/delivery', d1, { expect: 201 })).doc;
+    await post(`/docs/salesOrder/${so.docNum}/cancel`, {}, { expect: 400 });
+    const d2 = (await get(`/docs/delivery/${dl.docNum}/copy-to/arInvoice`)).draft;
+    const inv = (await post('/docs/arInvoice', d2, { expect: 201 })).doc;
+    const after = await get(`/docs/salesOrder/${so.docNum}`);
+    console.log(`     order now ${after.doc.status}; related ${after.related.map((r) => r.label || `${r.docType} ${r.docNum}`).join(', ')}`);
+    const payment = (await post('/payments/incoming', { bpCode: 'C10014', transfer: inv.total, reference: 'UTR-SMOKE-1', applied: [{ docType: 'arInvoice', docNum: inv.docNum, amount: inv.total }] }, { expect: 201 })).payment;
+    console.log(`     invoice ${inv.docNum} total ${inv.total} → ${(await get(`/docs/arInvoice/${inv.docNum}`)).doc.status}`);
+    await post(`/payments/incoming/${payment.docNum}/cancel`);
+    await post(`/docs/arInvoice/${inv.docNum}/cancel`);
+    await post(`/docs/delivery/${dl.docNum}/cancel`);
+    await post(`/docs/salesOrder/${so.docNum}/close`);
+
+    const pending = (await get('/approvals')).rows.find((a) => a.status === 'pending');
+    const deepa = await login('deepa');
+    await post(`/approvals/${pending.id}/reject`, {}, { as: deepa, expect: 400 });
+    await post(`/approvals/${pending.id}/approve`, { text: 'OK' }, { as: anil, expect: 403 });
+    await post(`/approvals/${pending.id}/approve`, { text: 'Smoke test' }, { as: deepa });
+
+    const ro = (await post('/retread/orders', {
+      customerCode: 'C10052', collectBy: 'walkin',
+      tyres: [{ size: '10.00 R20', brand: 'MRF', serial: 'SMOKE1', pattern: 'Lug', process: 'Hot' }, { size: '11 R22.5', brand: 'CEAT', serial: 'SMOKE2', process: 'Cold' }],
+    }, { expect: 201 })).order;
+    const got = (await post(`/retread/orders/${ro.orderNo}/collect`, { tyres: ro.tyres.map((t) => ({ n: t.n, received: true })) })).order;
+    const [j1, j2] = got.tyres.map((t) => t.jobCard);
+    await post(`/retread/job-cards/${j1}/advance`);
+    await put(`/retread/job-cards/${j1}/inspection`, { decision: 'accept', dot: '1223', checks: { bead: true, side: true, belt: true, sep: true, ply: true } });
+    for (let i = 0; i < 5; i += 1) await post(`/retread/job-cards/${j1}/advance`, { detail: 'smoke', operator: 'Test' });
+    await post(`/retread/job-cards/${j2}/advance`);
+    await put(`/retread/job-cards/${j2}/inspection`, { decision: 'reject' }, { expect: 400 });
+    await put(`/retread/job-cards/${j2}/inspection`, { decision: 'reject', rejectReason: 'Casing too old' });
+    await post('/retread/curing/Cold/add', { jobNo: j1 }, { expect: 400 });
+    await post('/retread/curing/Hot/add', { jobNo: j1 });
+    await post('/retread/curing/Hot/start');
+    await post('/retread/curing/Hot/finish', {}, { expect: 400 });
+    await post('/retread/curing/Hot/finish', { force: true });
+    const del = (await post('/retread/deliveries', { orderNo: ro.orderNo }, { expect: 201 })).delivery;
+    await post(`/retread/deliveries/${del.deliveryNo}/invoice`, {}, { expect: 400 });
+    await put(`/retread/deliveries/${del.deliveryNo}`, { loaded: Object.fromEntries(del.tyres.map((t) => [t.jobNo, true])) });
+    const done = (await post(`/retread/deliveries/${del.deliveryNo}/invoice`)).delivery;
+    const ri = await get(`/retread/invoices/${done.invoiceNo}`);
+    console.log(`     ${ro.orderNo} → ${del.deliveryNo} → ${done.invoiceNo}: total ${ri.invoice?.total}, lines ${ri.invoice?.lines.map((l) => l.price)}`);
+
+    await post('/inventory-docs/goodsIssue', { warehouse: 'KL-MAIN', reason: 'Smoke test', lines: [{ itemCode: 'ITM-4502', qty: 5 }] }, { expect: 201 });
+    await post('/inventory-docs/goodsIssue', { warehouse: 'KL-MAIN', reason: 'Too many', lines: [{ itemCode: 'ITM-4502', qty: 999999 }] }, { expect: 400 });
+    await post('/journal-entries', { remarks: 'Smoke', lines: [{ account: '520200', debit: 100 }, { account: '110100', credit: 100 }] }, { expect: 201 });
+    await post('/journal-entries', { remarks: 'Unbalanced', lines: [{ account: '520200', debit: 100 }, { account: '110100', credit: 90 }] }, { expect: 400 });
+    const gl2 = await get('/gl-accounts');
+    const sum2 = (gl2.accounts || gl2.rows || []).filter((a) => a.type === 'Active').reduce((t, a) => t + a.balance, 0);
+    console.log(`     trial balance after the write flow adds to ${sum2.toFixed(2)}`);
+    if (Math.abs(sum2) > 0.01) failed += 1;
+  }
+
+  server.close();
+  await mongoose.disconnect();
+  console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll checks passed');
+  process.exitCode = failed ? 1 : 0;
+}
+
+main().catch((err) => { console.error(err); process.exit(1); });

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Items</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F172A;background:#F6F8F6}
+a{color:#157A04}a:hover{color:#0F5C03}
+.nav{display:block;padding:9px 12px;border-radius:8px;color:#334155;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#ECFDEE;color:#0F172A}
+.nav.on{background:#1B9C05;color:#FFFFFF;font-weight:600}
+.sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748B;padding:16px 12px 4px;font-weight:600}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:0;background:#1B9C05;color:#FFFFFF;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{background:#168304;color:#FFFFFF}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn2:hover{background:#F6F8F6;color:#0F172A}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;background:#F8FAF8;border-bottom:1px solid #E2E8F0;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #F1F5F9;white-space:nowrap}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.lbl{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px}
+.in{width:100%;box-sizing:border-box;height:40px;border:1px solid #CBD5E1;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;background:#fff;color:#0F172A}
+.tb{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;color:#334155;text-decoration:none}
+.tb:hover{background:#ECFDEE;color:#0F172A}
+.crumb{font-size:13px;color:#64748B;margin-top:4px}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:wrap;align-items:stretch">
+<nav aria-label="Main menu" style="flex:1 1 220px;background:#fff;border-right:1px solid #E2E8F0;padding:18px 12px;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 12px 6px"><div style="width:34px;height:34px;border-radius:9px;background:#1B9C05;color:#FFFFFF;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center">M</div><div><div style="font-weight:700;font-size:16px">Manna ERP</div><div style="font-size:12px;color:#64748B">TEST company</div></div></div>
+<div class="sec">Main</div>
+<a class="nav" href="Main.dc.html">Dashboard</a>
+<a class="nav" href="Approvals.dc.html">Approval Requests</a>
+<a class="nav" href="RTBoard.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Retreading</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="SalesQuotation.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Sales – A/R</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="PurchaseOrder.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Purchasing – A/P</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Payments.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Banking</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Stock.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Inventory</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BOM.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Production</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="GLAccounts.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Financials</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<div class="sec">Master Data</div>
+<a class="nav" href="BusinessPartners.dc.html">Business Partners</a>
+<a class="nav" href="Customers.dc.html">Customers</a>
+<a class="nav on" href="Items.dc.html">Items</a>
+<a class="nav" href="Reports.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Reports</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Users.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Administration</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+</nav>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:10px 32px;background:#fff;border-bottom:1px solid #E2E8F0">
+<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#475569;font-weight:600">Branch<select class="in" style="width:160px;height:36px"><option>All branches</option><option>Kerala</option><option>Gujarat</option></select></label>
+<a class="tb" href="Approvals.dc.html" aria-label="Approval requests, 3 waiting"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#DC2626;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span></a>
+<div style="display:flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid #E2E8F0"><div style="width:34px;height:34px;border-radius:50%;background:#ECFDEE;color:#157A04;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px">A</div><div style="font-size:13px;line-height:1.3"><div style="font-weight:600">admin</div><div style="color:#64748B">Administrator</div></div><a class="tb" href="SignIn.dc.html" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg></a></div>
+</div>
+<main style="padding:26px 32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+<header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px">
+<div><h1 style="margin:0;font-size:26px;font-weight:700">Items</h1><div class="crumb">Home / Master Data / Items</div></div>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span style="font-size:13px;color:#64748B">Read-only: items are changed in SAP</span><button class="btn2" type="button">Excel</button><button class="btn2" type="button">PDF</button></div>
+</header>
+<div style="display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start">
+<section class="card" style="flex:3 1 520px;min-width:0;overflow:hidden">
+<div style="display:flex;flex-wrap:wrap;gap:14px;padding:14px 20px;border-bottom:1px solid #E2E8F0;align-items:flex-end">
+<div style="flex:2 1 200px"><label class="lbl" for="q">Search</label><input id="q" class="in" placeholder="Item No. or description"></div>
+<div style="flex:1 1 160px"><label class="lbl" for="g">Item group</label><select id="g" class="in" value="{{ group }}" onChange="{{ setGroup }}"><option value="All">All groups</option><option value="Cement">Cement</option><option value="Steel">Steel</option><option value="Tiles">Tiles</option><option value="Plumbing">Plumbing</option></select></div>
+</div>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Item</th><th>Group</th><th>UoM</th><th class="r">GST</th><th class="r">Available (all)</th></tr></thead>
+<tbody>
+<sc-for list="{{ rows }}" as="i" hint-placeholder-count="5">
+<tr style="{{ i.rowCss }}"><td><button type="button" onClick="{{ i.pick }}" style="border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer"><div style="font-weight:600;color:#157A04">{{ i.name }}</div><div style="font-size:12px;color:#64748B">{{ i.code }}</div></button></td><td>{{ i.group }}</td><td>{{ i.uom }}</td><td class="r">{{ i.gst }}</td><td class="r" style="{{ i.availCss }}">{{ i.availF }}</td></tr>
+</sc-for>
+</tbody></table></div>
+</section>
+<section class="card" style="flex:2 1 420px;min-width:0;padding:22px 24px;display:flex;flex-direction:column;gap:16px">
+<div><div style="font-size:13px;color:#64748B">{{ s.code }} · {{ s.group }}</div><h2 style="margin:2px 0 0;font-size:22px">{{ s.name }}</h2></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ s.subs }}" as="t" hint-placeholder-count="3"><span class="tag" style="background:#ECFDEE;color:#14532D">{{ t.n }}</span></sc-for></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 20px;font-size:14px">
+<div><div class="lbl">UoM</div>{{ s.uom }}</div><div><div class="lbl">GST rate</div>{{ s.gst }}</div><div><div class="lbl">Last cost</div>{{ s.cost }}</div>
+</div>
+<div><div class="lbl">Price per price list</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+<sc-for list="{{ s.prices }}" as="p" hint-placeholder-count="4"><div style="display:flex;justify-content:space-between;background:#F8FAF8;border:1px solid #E2E8F0;border-radius:8px;padding:8px 12px;font-size:14px"><span style="color:#475569">{{ p.n }}</span><b>{{ p.v }}</b></div></sc-for>
+</div></div>
+<div><div class="lbl">Stock by warehouse</div>
+<div style="overflow-x:auto;border:1px solid #E2E8F0;border-radius:10px"><table style="font-size:13px">
+<thead><tr><th>Warehouse</th><th class="r">In stock</th><th class="r">Committed</th><th class="r">Ordered</th><th class="r">Available</th></tr></thead>
+<tbody><sc-for list="{{ s.wh }}" as="w" hint-placeholder-count="2"><tr><td>{{ w.n }}</td><td class="r">{{ w.a }}</td><td class="r">{{ w.b }}</td><td class="r">{{ w.c }}</td><td class="r" style="font-weight:700">{{ w.d }}</td></tr></sc-for></tbody>
+</table></div>
+<div style="font-size:12px;color:#64748B;margin-top:6px">Available = in stock – committed + ordered</div></div>
+</section>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sel: 'ITM-1001', group: 'All' }; }
+  renderVals() {
+    const st = this.state;
+    const n = x => x.toLocaleString('en-IN');
+    const r = x => '₹' + x.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+    const data = [
+      ['ITM-1001', 'Cement OPC 53, 50 kg bag', 'Cement', 'Bag', 18, 342, [380, 372, 375, 395], [['KL-MAIN', 1850, 550, 0], ['GJ-MAIN', 2400, 300, 1000]]],
+      ['ITM-2040', 'TMT Bar 12 mm Fe550', 'Steel', 'Kg', 18, 55.4, [62, 60.5, 61, 65], [['KL-MAIN', 8200, 1000, 0], ['GJ-MAIN', 5600, 0, 4000]]],
+      ['ITM-3105', 'Vitrified Tile 600×600', 'Tiles', 'Box', 18, 640, [720, 700, 710, 760], [['KL-MAIN', 120, 0, 200], ['GJ-MAIN', 340, 80, 0]]],
+      ['ITM-4410', 'PVC Pipe 4 inch, 6 m', 'Plumbing', 'Nos', 18, 352, [400, 390, 395, 420], [['KL-MAIN', 60, 40, 0], ['GJ-MAIN', 210, 0, 0]]],
+      ['ITM-4502', 'CPVC Elbow 1 inch', 'Plumbing', 'Nos', 18, 21.5, [28, 25, 27, 30], [['KL-MAIN', 0, 0, 500], ['GJ-MAIN', 0, 0, 0]]]
+    ].map(([code, name, group, uom, gst, cost, pr, wh]) => {
+      const whs = wh.map(([w, a, b, c]) => ({ n: w, a: n(a), b: n(b), c: n(c), d: n(a - b + c), dv: a - b + c }));
+      const avail = whs.reduce((t, w) => t + w.dv, 0);
+      return { code, name, group, uom, gst: gst + '%', cost: r(cost),
+        subs: [{ n: 'Inventory item' }, { n: 'Sales item' }, { n: 'Purchase item' }],
+        prices: ['Dealer', 'Distributor', 'Contractor', 'Retail'].map((p, k) => ({ n: p, v: r(pr[k]) })),
+        wh: whs, availF: n(avail) + ' ' + uom, availCss: avail <= 0 ? 'color:#991B1B;font-weight:600' : '' };
+    });
+    const rows = data.filter(i => st.group === 'All' || i.group === st.group).map(i => ({ ...i,
+      rowCss: i.code === st.sel ? 'background:#ECFDEE' : '', pick: () => this.setState({ sel: i.code }) }));
+    const s = data.find(i => i.code === st.sel) || data[0];
+    return { rows, s, group: st.group, setGroup: e => this.setState({ group: e.target.value }) };
+  }
+}
+</script>
+</body>
+</html>

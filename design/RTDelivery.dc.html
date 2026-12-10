@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Retreading – Delivery</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F172A;background:#F6F8F6}
+a{color:#157A04}a:hover{color:#0F5C03}
+.nav{display:block;padding:9px 12px;border-radius:8px;color:#334155;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#ECFDEE;color:#0F172A}
+.nav.on{background:#1B9C05;color:#FFFFFF;font-weight:600}
+.sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748B;padding:16px 12px 4px;font-weight:600}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:0;background:#1B9C05;color:#FFFFFF;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{background:#168304;color:#FFFFFF}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn2:hover{background:#F6F8F6;color:#0F172A}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;background:#F8FAF8;border-bottom:1px solid #E2E8F0;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #F1F5F9;white-space:nowrap}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.lbl{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px}
+.in{width:100%;box-sizing:border-box;height:40px;border:1px solid #CBD5E1;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;background:#fff;color:#0F172A}
+.tb{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;color:#334155;text-decoration:none}
+.tb:hover{background:#ECFDEE;color:#0F172A}
+.crumb{font-size:13px;color:#64748B;margin-top:4px}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:wrap;align-items:stretch">
+<nav aria-label="Main menu" style="flex:1 1 220px;background:#fff;border-right:1px solid #E2E8F0;padding:18px 12px;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 12px 6px"><div style="width:34px;height:34px;border-radius:9px;background:#1B9C05;color:#FFFFFF;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center">M</div><div><div style="font-weight:700;font-size:16px">Manna ERP</div><div style="font-size:12px;color:#64748B">TEST company</div></div></div>
+<div class="sec">Main</div>
+<a class="nav" href="Main.dc.html">Dashboard</a>
+<a class="nav" href="Approvals.dc.html">Approval Requests</a>
+<div class="sec">Retreading</div>
+<a class="nav" href="RTBoard.dc.html">Production board</a>
+<a class="nav" href="RTOrder.dc.html">Order Form</a>
+<a class="nav" href="RTCollection.dc.html">Collection</a>
+<a class="nav" href="RTJobCard.dc.html">Job Cards</a>
+<a class="nav" href="RTCuring.dc.html">Curing</a>
+<a class="nav on" href="RTDelivery.dc.html">Deliveries</a>
+<a class="nav" href="RTInvoice.dc.html">Invoices</a>
+<a class="nav" href="SalesQuotation.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Sales – A/R</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="PurchaseOrder.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Purchasing – A/P</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Payments.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Banking</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Stock.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Inventory</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BOM.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Production</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="GLAccounts.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Financials</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BusinessPartners.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Master Data</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Reports.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Reports</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Users.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Administration</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+</nav>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:10px 32px;background:#fff;border-bottom:1px solid #E2E8F0">
+<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#475569;font-weight:600">Branch<select class="in" style="width:160px;height:36px"><option>All branches</option><option>Kerala</option><option>Gujarat</option></select></label>
+<a class="tb" href="Approvals.dc.html" aria-label="Approval requests, 3 waiting"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#DC2626;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span></a>
+<div style="display:flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid #E2E8F0"><div style="width:34px;height:34px;border-radius:50%;background:#ECFDEE;color:#157A04;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px">A</div><div style="font-size:13px;line-height:1.3"><div style="font-weight:600">admin</div><div style="color:#64748B">Administrator</div></div><a class="tb" href="SignIn.dc.html" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg></a></div>
+</div>
+<main style="padding:26px 32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+<header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px">
+<div><div style="display:flex;align-items:center;gap:12px"><h1 style="margin:0;font-size:26px;font-weight:700">Delivery DL-0655</h1><span class="tag" style="{{ stCss }}">{{ st }}</span></div><div class="crumb">Home / Retreading / Deliveries · matched against collection slip CL-0871</div></div>
+<div style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn2" type="button">Print Delivery Form</button><a class="btn" href="RTInvoice.dc.html" style="{{ invCss }}">Create Invoice</a></div>
+</header>
+<section class="card" style="padding:20px 24px;display:flex;flex-wrap:wrap;gap:20px 48px;font-size:14px">
+<div style="flex:1 1 400px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px 14px">
+<span style="color:#475569;font-weight:600">Customer</span><span style="font-weight:600">Kerala Roadways</span>
+<span style="color:#475569;font-weight:600">Order</span><a href="RTOrder.dc.html">RO-1042</a>
+<span style="color:#475569;font-weight:600">Deliver to</span><span>Depot 3, NH 66 Bypass, Edappally</span>
+</div>
+<div style="flex:1 1 300px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px 14px">
+<span style="color:#475569;font-weight:600">Date</span><span>12-12-2026</span>
+<span style="color:#475569;font-weight:600">Vehicle</span><span>KL 07 BX 3310</span>
+<span style="color:#475569;font-weight:600">Promised</span><span style="color:#166534;font-weight:600">12-12-2026 · on time</span>
+</div>
+</section>
+<section class="card" style="overflow:hidden">
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #E2E8F0"><h2 style="margin:0;font-size:16px">Tyres going back</h2><span style="font-size:13px;color:#64748B">Tick each tyre as it is loaded</span></div>
+<div style="overflow-x:auto"><table>
+<thead><tr><th scope="col">Loaded</th><th scope="col">Job Card</th><th scope="col">Tyre</th><th scope="col">Serial no.</th><th scope="col">Result</th><th scope="col">Process</th></tr></thead>
+<tbody><sc-for list="{{ rows }}" as="r" hint-placeholder-count="4"><tr><td><input type="checkbox" checked="{{ r.on }}" onChange="{{ r.toggle }}" aria-label="{{ r.aria }}" style="width:18px;height:18px;accent-color:#157A04"></td><td><a href="RTJobCard.dc.html" style="font-weight:600">{{ r.jc }}</a></td><td>{{ r.size }} · {{ r.brand }}</td><td style="font-family:ui-monospace,monospace;font-size:13px">{{ r.serial }}</td><td><span class="tag" style="{{ r.resCss }}">{{ r.res }}</span></td><td>{{ r.proc }}</td></tr></sc-for></tbody>
+</table></div>
+</section>
+<div role="status" style="border-radius:10px;padding:12px 16px;font-size:14px;font-weight:600;{{ msgCss }}">{{ msg }}</div>
+<section class="card" style="padding:18px 22px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
+<div style="flex:1 1 260px"><label class="lbl" for="sg">Received by (customer)</label><div id="sg" style="height:64px;border:1px dashed #94A3B8;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#64748B">Sign here on the tablet</div></div>
+<div style="flex:2 1 360px;font-size:13px;color:#475569;line-height:1.5">The Delivery Form goes with the tyres and lists the rejected tyre with its reason. The invoice charges only retreaded tyres.</div>
+</section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { got: { a: true, b: true, c: false, d: true } }; }
+  renderVals() {
+    const s = this.state;
+    const T = [['a', 'JC-0235', '295/80 R22.5', 'MRF', 'MRF2219K0451', 'Retreaded', 'Hot'], ['b', 'JC-0236', '295/80 R22.5', 'MRF', 'MRF2219K0478', 'Retreaded', 'Hot'],
+      ['c', 'JC-0243', '295/80 R22.5', 'Michelin', 'MCH2108X1190', 'Retreaded', 'Cold'], ['d', 'JC-0245', '10.00-20', 'MRF', 'MRF1922A0832', 'Rejected – belt separation', '–']];
+    const rows = T.map(([k, jc, size, brand, serial, res, proc]) => ({ jc, size, brand, serial, res, proc, on: !!s.got[k], aria: 'Loaded ' + jc,
+      resCss: res === 'Retreaded' ? 'background:#DCFCE7;color:#166534' : 'background:#FEE2E2;color:#991B1B', toggle: () => this.setState({ got: { ...s.got, [k]: !s.got[k] } }) }));
+    const c = T.filter(t => s.got[t[0]]).length, all = c === T.length;
+    return { rows, st: all ? 'Ready to dispatch' : 'Loading', stCss: all ? 'background:#DCFCE7;color:#166534' : 'background:#FEF3C7;color:#92400E',
+      msg: all ? 'All 4 tyres loaded: 3 retreaded, 1 rejected. Matches collection slip CL-0871.' : c + ' of 4 tyres loaded. The collection slip had 4.',
+      msgCss: all ? 'background:#ECFDEE;color:#14532D' : 'background:#FEF3C7;color:#713F12', invCss: all ? '' : 'opacity:.5;pointer-events:none' };
+  }
+}
+</script>
+</body>
+</html>

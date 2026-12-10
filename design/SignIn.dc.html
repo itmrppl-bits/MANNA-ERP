@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in – Manna ERP</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F172A;background:#F6F8F6}
+a{color:#157A04}a:hover{color:#0F5C03}
+.nav{display:block;padding:9px 12px;border-radius:8px;color:#334155;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#ECFDEE;color:#0F172A}
+.nav.on{background:#1B9C05;color:#FFFFFF;font-weight:600}
+.sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748B;padding:16px 12px 4px;font-weight:600}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:0;background:#1B9C05;color:#FFFFFF;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{background:#168304;color:#FFFFFF}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn2:hover{background:#F6F8F6;color:#0F172A}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;background:#F8FAF8;border-bottom:1px solid #E2E8F0;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #F1F5F9;white-space:nowrap}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.lbl{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px}
+.in{width:100%;box-sizing:border-box;height:40px;border:1px solid #CBD5E1;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;background:#fff;color:#0F172A}
+.tb{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;color:#334155;text-decoration:none}
+.tb:hover{background:#ECFDEE;color:#0F172A}
+.crumb{font-size:13px;color:#64748B;margin-top:4px}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:wrap;background:#fff">
+<main style="flex:1 1 480px;display:flex;align-items:center;justify-content:center;padding:48px 24px;box-sizing:border-box">
+<form style="width:100%;max-width:400px;display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;align-items:center;gap:12px"><div style="width:44px;height:44px;border-radius:11px;background:#1B9C05;color:#FFFFFF;font-weight:700;font-size:22px;display:flex;align-items:center;justify-content:center">M</div><div style="font-weight:700;font-size:20px">Manna ERP</div></div>
+<div><h1 style="margin:8px 0 0;font-size:28px;font-weight:700">Sign in</h1><p style="margin:6px 0 0;font-size:14px;color:#475569">Use the user name your administrator gave you.</p></div>
+<div><label class="lbl" for="u">User name</label><input id="u" class="in" autocomplete="username" placeholder="e.g. admin"></div>
+<div><label class="lbl" for="p">Password</label><input id="p" class="in" type="password" autocomplete="current-password"></div>
+<div role="alert" style="display:flex;gap:10px;align-items:flex-start;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:8px;padding:10px 12px;font-size:13px">This user is switched off. Ask your administrator to switch you back on.</div>
+<a class="btn" href="Main.dc.html" style="justify-content:center;height:44px;font-size:15px">Sign in</a>
+<div style="font-size:13px;color:#475569;background:#F6F8F6;border-radius:8px;padding:10px 12px">Demo: the password for everyone is <b>demo</b>. Signing in here signs you in on every open tab.</div>
+</form>
+</main>
+<aside style="flex:1 1 420px;background:#1B9C05;color:#FFFFFF;display:flex;flex-direction:column;justify-content:center;padding:56px;box-sizing:border-box;gap:24px">
+<h2 style="margin:0;font-size:40px;line-height:1.15;font-weight:700;max-width:520px">Orders, invoices and payments for Kerala and Gujarat in one place.</h2>
+<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;font-size:16px;font-weight:500">
+<li>Sales Order → A/R Invoice → Incoming Payment</li>
+<li>Credit-limit and below-cost approvals</li>
+<li>Every change kept in the audit trail</li>
+</ul>
+</aside>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

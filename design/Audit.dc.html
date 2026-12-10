@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Audit Trail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F172A;background:#F6F8F6}
+a{color:#157A04}a:hover{color:#0F5C03}
+.nav{display:block;padding:9px 12px;border-radius:8px;color:#334155;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#ECFDEE;color:#0F172A}
+.nav.on{background:#1B9C05;color:#FFFFFF;font-weight:600}
+.sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#64748B;padding:16px 12px 4px;font-weight:600}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:0;background:#1B9C05;color:#FFFFFF;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{background:#168304;color:#FFFFFF}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn2:hover{background:#F6F8F6;color:#0F172A}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:#475569;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;background:#F8FAF8;border-bottom:1px solid #E2E8F0;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #F1F5F9;white-space:nowrap}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.lbl{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px}
+.in{width:100%;box-sizing:border-box;height:40px;border:1px solid #CBD5E1;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;background:#fff;color:#0F172A}
+.tb{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;color:#334155;text-decoration:none}
+.tb:hover{background:#ECFDEE;color:#0F172A}
+.crumb{font-size:13px;color:#64748B;margin-top:4px}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:wrap;align-items:stretch">
+<nav aria-label="Main menu" style="flex:1 1 220px;background:#fff;border-right:1px solid #E2E8F0;padding:18px 12px;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 12px 6px"><div style="width:34px;height:34px;border-radius:9px;background:#1B9C05;color:#FFFFFF;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center">M</div><div><div style="font-weight:700;font-size:16px">Manna ERP</div><div style="font-size:12px;color:#64748B">TEST company</div></div></div>
+<div class="sec">Main</div>
+<a class="nav" href="Main.dc.html">Dashboard</a>
+<a class="nav" href="Approvals.dc.html">Approval Requests</a>
+<a class="nav" href="RTBoard.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Retreading</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="SalesQuotation.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Sales – A/R</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="PurchaseOrder.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Purchasing – A/P</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Payments.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Banking</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Stock.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Inventory</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BOM.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Production</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="GLAccounts.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Financials</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="BusinessPartners.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Master Data</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<a class="nav" href="Reports.dc.html" style="display:flex;justify-content:space-between;margin-top:2px"><span>Reports</span><span aria-hidden="true" style="color:#94A3B8">›</span></a>
+<div class="sec">Administration</div>
+<a class="nav" href="Users.dc.html">Users &amp; Roles</a>
+<a class="nav on" href="Audit.dc.html">Audit Trail</a>
+</nav>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:10px 32px;background:#fff;border-bottom:1px solid #E2E8F0">
+<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#475569;font-weight:600">Branch<select class="in" style="width:160px;height:36px"><option>All branches</option><option>Kerala</option><option>Gujarat</option></select></label>
+<a class="tb" href="Approvals.dc.html" aria-label="Approval requests, 3 waiting"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#DC2626;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span></a>
+<div style="display:flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid #E2E8F0"><div style="width:34px;height:34px;border-radius:50%;background:#ECFDEE;color:#157A04;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px">A</div><div style="font-size:13px;line-height:1.3"><div style="font-weight:600">admin</div><div style="color:#64748B">Administrator</div></div><a class="tb" href="SignIn.dc.html" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg></a></div>
+</div>
+<main style="padding:26px 32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+<header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px">
+<div><h1 style="margin:0;font-size:26px;font-weight:700">Audit Trail</h1><div class="crumb">Home / Administration / Audit Trail</div></div>
+<div style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn2" type="button">Excel</button><button class="btn2" type="button">PDF</button><button class="btn2" type="button" style="color:#991B1B;border-color:#FCA5A5">Reset demo data</button></div>
+</header>
+<section class="card" style="overflow:hidden">
+<div style="display:flex;flex-wrap:wrap;gap:14px;padding:14px 20px;border-bottom:1px solid #E2E8F0;align-items:flex-end">
+<div style="flex:2 1 240px"><label class="lbl" for="q">Search</label><input id="q" class="in" placeholder="Document no., user or text"></div>
+<div style="flex:1 1 150px"><label class="lbl" for="a">Action</label><select id="a" class="in"><option>All actions</option><option>Add</option><option>Update</option><option>Approve</option><option>Reject</option><option>Cancel</option><option>User / role change</option></select></div>
+<div style="flex:1 1 150px"><label class="lbl" for="u">User</label><select id="u" class="in"><option>All users</option><option>admin</option><option>anil</option><option>priya</option><option>deepa</option></select></div>
+<div style="flex:1 1 150px"><label class="lbl" for="d1">From</label><input id="d1" class="in" type="date" value="2026-12-01"></div>
+<div style="flex:1 1 150px"><label class="lbl" for="d2">To</label><input id="d2" class="in" type="date" value="2026-12-08"></div>
+</div>
+<div style="overflow-x:auto"><table>
+<thead><tr><th scope="col" style="width:14%">When</th><th scope="col" style="width:12%">Who</th><th scope="col" style="width:12%">Action</th><th scope="col" style="width:22%">Document</th><th scope="col" style="width:40%">What</th></tr></thead>
+<tbody>
+<tr><td>08 Dec, 11:52</td><td>deepa</td><td><span class="tag" style="background:#DCFCE7;color:#166534">Approve</span></td><td><a href="Approvals.dc.html">Sales Order 18900453</a></td><td style="white-space:normal">Approved SO-CrAmt_Exceed. Remark: customer paid ₹2 lakh today.</td></tr>
+<tr><td>08 Dec, 11:40</td><td>anil</td><td><span class="tag" style="background:#EDE9FE;color:#5B21B6">Draft</span></td><td><a href="SalesOrder.dc.html">Sales Order 18900453</a></td><td style="white-space:normal">Saved as draft and sent for approval (over credit limit).</td></tr>
+<tr><td>08 Dec, 11:05</td><td>priya</td><td><span class="tag" style="background:#DBEAFE;color:#1E40AF">Add</span></td><td><a href="Invoice.dc.html">A/R Invoice 18910218</a></td><td style="white-space:normal">Copied from Sales Order 18900450. Order closed.</td></tr>
+<tr><td>08 Dec, 10:31</td><td>priya</td><td><span class="tag" style="background:#DBEAFE;color:#1E40AF">Add</span></td><td><a href="Payment.dc.html">Incoming Payment 20100086</a></td><td style="white-space:normal">₹1,86,000 bank transfer applied to 2 invoices of Malabar Agencies.</td></tr>
+<tr><td>07 Dec, 18:14</td><td>admin</td><td><span class="tag" style="background:#F1F5F9;color:#334155">Role change</span></td><td><a href="Users.dc.html">Role: Approver</a></td><td style="white-space:normal">Ticked Audit Trail – View.</td></tr>
+<tr><td>07 Dec, 17:22</td><td>ravi</td><td><span class="tag" style="background:#EDE9FE;color:#5B21B6">Draft</span></td><td><a href="Approvals.dc.html">Sales Order 19000319</a></td><td style="white-space:normal">Approval set to Yes on the Accounting tab (SO-CrDays_Exceed).</td></tr>
+<tr><td>07 Dec, 16:48</td><td>anil</td><td><span class="tag" style="background:#FEF3C7;color:#92400E">Update</span></td><td><a href="SalesOrders.dc.html">Sales Order 18900449</a></td><td style="white-space:normal">Delivery date 06-12-2026 → 08-12-2026.</td></tr>
+<tr><td>05 Dec, 12:44</td><td>deepa</td><td><span class="tag" style="background:#FEE2E2;color:#991B1B">Reject</span></td><td><a href="Approvals.dc.html">Sales Order draft 1195</a></td><td style="white-space:normal">Reason: customer has two invoices more than 90 days overdue.</td></tr>
+<tr><td>04 Dec, 09:20</td><td>anil</td><td><span class="tag" style="background:#F1F5F9;color:#334155">Cancel</span></td><td><a href="SalesOrders.dc.html">Sales Order 19000316</a></td><td style="white-space:normal">Cancelled before any invoice. Committed stock released.</td></tr>
+<tr><td>03 Dec, 15:02</td><td>admin</td><td><span class="tag" style="background:#F1F5F9;color:#334155">User change</span></td><td><a href="Users.dc.html">User: suresh</a></td><td style="white-space:normal">Can sign in switched off.</td></tr>
+</tbody></table></div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;font-size:13px;color:#475569"><span>Showing 10 of 214 entries</span><div style="display:flex;gap:8px"><button class="btn2" type="button" style="height:34px" aria-label="Previous page">‹</button><button class="btn2" type="button" style="height:34px" aria-label="Next page">›</button></div></div>
+</section>
+<div style="font-size:13px;color:#64748B">Reset demo data puts the documents back to the SAP sample. Users and roles stay. Needs the Reset permission.</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

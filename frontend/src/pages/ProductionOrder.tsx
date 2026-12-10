@@ -1,0 +1,212 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api, ApiError, query } from '../api';
+import { FootNote, InfoCard, LinesCard, ProdStatusTag, RemarksCard, prodIsOpen, round2, toNum, whLabel } from '../components/inventory-live';
+import { Banner, ConfirmBar, EmptyState, ErrorBox, Loading, PageHeader, TableBox, useToast } from '../components/ui';
+import { docNew, docView } from '../docs';
+import { daysFromToday, fmtDate, fmtDateTime, qty, todayYmd } from '../format';
+import { useAction, useApi } from '../hooks';
+import { PATHS } from '../paths';
+import { useSession } from '../session';
+
+interface Component {
+  itemCode: string; description: string; uom: string; baseQty: number; plannedQty: number; issuedQty: number; warehouse: string;
+  available: number; stillNeeded: number; short: boolean; behind: boolean;
+}
+
+interface Order {
+  docNum: number; branch: string; itemCode: string; itemName: string; uom: string; plannedQty: number; completedQty: number;
+  warehouse: string; status: string; orderDate: string; dueDate: string; salesOrder?: number; remarks?: string;
+  components: Component[]; createdBy?: string; createdAt?: string;
+}
+
+type Action = 'release' | 'complete' | 'close' | 'cancel';
+
+/** One production order: what it needs, what is done, and the steps Release → Report completion → Close. */
+export default function ProductionOrder() {
+  const session = useSession();
+  const toast = useToast();
+  const { docNum = '' } = useParams();
+  const state = useApi<{ order: Order }>(`/production-orders/${encodeURIComponent(docNum)}`);
+  const order = state.data?.order;
+
+  const [asking, setAsking] = useState<Action | null>(null);
+  const [doneQty, setDoneQty] = useState('');
+  const [doneDate, setDoneDate] = useState(todayYmd());
+  const [error, setError] = useState<ApiError | null>(null);
+
+  const [run, busy] = useAction(async (action: Action, o: Order) => {
+    setError(null);
+    const done = toNum(doneQty);
+    await api.post<{ order: { docNum: number } }>(`/production-orders/${o.docNum}/${action}`, action === 'complete' ? { qty: done, postingDate: doneDate || undefined } : {});
+    toast.ok(action === 'release' ? `Production Order ${o.docNum} released. Its components are reserved.`
+      : action === 'complete' ? `${qty(done)} ${o.uom} reported complete on Production Order ${o.docNum}. Components were taken from stock.`
+        : action === 'close' ? `Production Order ${o.docNum} closed.`
+          : `Production Order ${o.docNum} cancelled.`);
+    setAsking(null);
+    state.reload();
+  }, setError);
+
+  const ask = (action: Action, o: Order) => {
+    setError(null);
+    if (action === 'complete') {
+      setDoneQty(String(round2(o.plannedQty - o.completedQty)));
+      setDoneDate(todayYmd());
+    }
+    setAsking(action);
+  };
+
+  const crumbs = [{ label: 'Home', to: '/' }, { label: 'Production' }, { label: 'Production Orders', to: PATHS.ProductionOrders }, { label: docNum }];
+
+  if (!order) {
+    return (
+      <>
+        <PageHeader title={`Production Order ${docNum}`} crumbs={crumbs} />
+        {state.error ? (
+          <>
+            <ErrorBox error={state.error} onRetry={state.error.status === 404 || state.error.status === 403 ? undefined : state.reload} />
+            {state.error.status === 404 && (
+              <section className="card">
+                <EmptyState title={`Production Order ${docNum} is not here`} text="Check the number, or find the order in the list."
+                  action={<Link className="btn2" to={PATHS.ProductionOrders}>Open Production Orders</Link>} />
+              </section>
+            )}
+          </>
+        ) : <Loading label={`Opening Production Order ${docNum}…`} />}
+      </>
+    );
+  }
+
+  const canUpdate = session.can('prod', 'Update');
+  const open = prodIsOpen(order.status);
+  const left = round2(order.plannedQty - order.completedQty);
+  const pct = order.plannedQty ? Math.round(order.completedQty / order.plannedQty * 100) : 0;
+  const shorts = open ? order.components.filter((c) => c.short && c.stillNeeded > 0) : [];
+  const late = open && daysFromToday(order.dueDate) < 0;
+  const qtyError = error?.details?.field === 'qty' ? error.message : undefined;
+  const warehouses = session.meta.warehouses;
+  const flow = order.status === 'Cancelled' ? ['Planned', 'Cancelled'] : ['Planned', 'Released', 'Closed'];
+  const canBuy = session.can('buy', 'Add');
+
+  return (
+    <>
+      <PageHeader
+        title={`Production Order ${order.docNum}`}
+        tag={<ProdStatusTag status={order.status} />}
+        crumbs={crumbs}
+        actions={<>
+          <button className="btn2" type="button" onClick={() => window.print()}>Print</button>
+          {canUpdate && order.status === 'Planned' && <button className="btn" type="button" disabled={busy} onClick={() => ask('release', order)}>Release</button>}
+          {canUpdate && order.status === 'Released' && left > 0 && <button className="btn" type="button" disabled={busy} onClick={() => ask('complete', order)}>Report completion</button>}
+          {canUpdate && order.status === 'Released' && <button className={left > 0 ? 'btn2' : 'btn'} type="button" disabled={busy} onClick={() => ask('close', order)}>Close</button>}
+          {canUpdate && open && order.completedQty === 0 && <button className="btn2" type="button" disabled={busy} style={{ color: 'var(--danger-ink)' }} onClick={() => ask('cancel', order)}>Cancel order</button>}
+        </>}
+      />
+
+      {error && !(asking === 'complete' && qtyError) && <ErrorBox title="That did not go through." error={error} />}
+
+      {asking === 'release' && (
+        <ConfirmBar title="Release this order to the shop floor?" yes="Release" no="Not yet" busy={busy} onYes={() => { void run('release', order); }} onNo={() => setAsking(null)}
+          text={`Its components are reserved in their warehouses and ${qty(order.plannedQty)} ${order.uom} of ${order.itemName} shows as on order. An order cannot go back to Planned; it can still be cancelled while nothing is made.`} />
+      )}
+      {asking === 'complete' && (
+        <ConfirmBar title="Report completion." yes="Report completion" no="Not now" busy={busy} onYes={() => { void run('complete', order); }} onNo={() => setAsking(null)}
+          text={`The finished quantity goes into ${order.warehouse} and its components are taken from stock. This cannot be undone.`}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 16px', marginTop: 12, alignItems: 'flex-start' }}>
+            <div>
+              <label className="lbl" htmlFor="dq">Quantity completed ({order.uom})</label>
+              <input id="dq" className="in" style={{ width: 160, textAlign: 'right' }} inputMode="decimal" value={doneQty} aria-invalid={qtyError ? true : undefined} onChange={(e) => setDoneQty(e.target.value)} />
+              {qtyError ? <div className="field-err">{qtyError}</div> : <div style={{ fontSize: 12, marginTop: 4 }}>{qty(left)} {order.uom} left on this order</div>}
+            </div>
+            <div>
+              <label className="lbl" htmlFor="dd">Date</label>
+              <input id="dd" className="in" style={{ width: 170 }} type="date" value={doneDate} onChange={(e) => setDoneDate(e.target.value)} />
+              {!doneDate && <div style={{ fontSize: 12, marginTop: 4 }}>Left empty, today is used.</div>}
+            </div>
+          </div>
+        </ConfirmBar>
+      )}
+      {asking === 'close' && (
+        <ConfirmBar title="Close this order?" yes="Close order" busy={busy} onYes={() => { void run('close', order); }} onNo={() => setAsking(null)}
+          text={`${left > 0 ? `It closes at ${qty(order.completedQty)} of ${qty(order.plannedQty)} ${order.uom}; the ${qty(left)} ${order.uom} not made will no longer be planned, and the components still reserved are freed.` : `All ${qty(order.plannedQty)} ${order.uom} are made.`} A closed order cannot be opened again.`} />
+      )}
+      {asking === 'cancel' && (
+        <ConfirmBar danger title="Cancel this order?" yes="Cancel order" busy={busy} onYes={() => { void run('cancel', order); }} onNo={() => setAsking(null)}
+          text={`Nothing has been made on it.${order.status === 'Released' ? ' The reserved components are freed.' : ''} A cancelled order cannot be opened again.`} />
+      )}
+
+      {order.status === 'Released' && left <= 0 && asking === null && (
+        <Banner tone="success" action={canUpdate ? <button type="button" className="btn2" disabled={busy} onClick={() => ask('close', order)}>Close order</button> : undefined}>
+          All {qty(order.plannedQty)} {order.uom} are made. Close the order to finish it.
+        </Banner>
+      )}
+      {shorts.length > 0 && (
+        <div role="status" style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '12px 16px', fontSize: 14, color: 'var(--danger-ink)', lineHeight: 1.5 }}>
+          {shorts.map((c, i) => <div key={i}>{c.description}: {qty(c.available)} {c.uom} in {c.warehouse}, {qty(c.stillNeeded)} {c.uom} still needed.</div>)}
+        </div>
+      )}
+
+      <InfoCard
+        left={[
+          ['Product', <b><Link to={`${PATHS.BOM}${query({ item: order.itemCode })}`} title="Open its Bill of Materials">{order.itemCode}</Link> – {order.itemName}</b>],
+          ['Planned quantity', `${qty(order.plannedQty)} ${order.uom}`],
+          ['Completed', <><b>{qty(order.completedQty)} {order.uom}</b> ({pct}%)</>],
+          ['Warehouse', whLabel(order.warehouse, warehouses)],
+          ['Branch', order.branch],
+        ]}
+        right={[
+          ['No.', <b>{order.docNum}</b>],
+          ['Order Date', fmtDate(order.orderDate)],
+          ['Due Date', late ? <b style={{ color: '#B91C1C' }}>{fmtDate(order.dueDate)} · late</b> : fmtDate(order.dueDate)],
+          !!order.salesOrder && ['Linked to', session.can('so', 'View') ? <Link to={docView('salesOrder', order.salesOrder)}>Sales Order {order.salesOrder}</Link> : `Sales Order ${order.salesOrder}`],
+          ['Status flow', <>{flow.map((s, i) => <span key={s}>{i > 0 && ' → '}{s === order.status ? <b>{s}</b> : s}</span>)}</>],
+          !!order.createdBy && ['Added by', <>{order.createdBy}{order.createdAt ? <span style={{ color: 'var(--muted)' }}> · {fmtDateTime(order.createdAt)}</span> : null}</>],
+        ]}
+      />
+
+      <LinesCard title="Components" note="Components are taken from stock when completion is reported">
+        {order.components.length === 0 ? <EmptyState title="This order has no components" text="Its Bill of Materials had no item rows when the order was added." /> : (
+          <TableBox>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Item No.</th><th scope="col">Description</th><th scope="col" className="r">Base qty</th><th scope="col" className="r">Planned</th><th scope="col" className="r">Issued</th>
+                  <th scope="col" className="r">Still needed</th><th scope="col" className="r">Available</th><th scope="col" className="r">Short by</th><th scope="col">Warehouse</th>
+                </tr>
+              </thead>
+              <tbody>
+                {order.components.map((c, i) => {
+                  const shortBy = open ? Math.max(0, round2(c.stillNeeded - c.available)) : 0;
+                  return (
+                    <tr key={i}>
+                      <td>{c.itemCode}</td>
+                      <td><b>{c.description}</b></td>
+                      <td className="r">{qty(c.baseQty)}</td>
+                      <td className="r">{qty(c.plannedQty)} {c.uom}</td>
+                      <td className="r">{c.behind ? <b style={{ color: '#92400E' }}>{qty(c.issuedQty)} {c.uom}</b> : `${qty(c.issuedQty)} ${c.uom}`}</td>
+                      <td className="r">{open ? `${qty(c.stillNeeded)} ${c.uom}` : '–'}</td>
+                      <td className="r">{shortBy > 0 ? <b style={{ color: 'var(--danger-ink)' }}>{qty(c.available)}</b> : qty(c.available)}</td>
+                      <td className="r">{shortBy > 0 ? <b style={{ color: 'var(--danger-ink)' }}>{qty(shortBy)} {c.uom}</b> : '–'}</td>
+                      <td>{c.warehouse}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableBox>
+        )}
+        <FootNote>Base qty is what one {order.uom} needs. Available is what is in that warehouse now. Short by is what is missing to finish the order.</FootNote>
+      </LinesCard>
+
+      <RemarksCard>
+        {order.remarks || (shorts.length === 0 && <span style={{ color: 'var(--faint)' }}>None</span>)}
+        {shorts.map((c, i) => (
+          <div key={i}>
+            {c.description} is short by {qty(Math.max(0, round2(c.stillNeeded - c.available)))} {c.uom} for the rest of the order.
+          </div>
+        ))}
+        {shorts.length > 0 && canBuy && <div><Link to={docNew('purchaseOrder')}>Add a purchase order</Link> to bring in what is short.</div>}
+      </RemarksCard>
+    </>
+  );
+}
