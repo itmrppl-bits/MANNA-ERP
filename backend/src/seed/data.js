@@ -231,3 +231,21 @@ export const batches = [
   { kind: 'batch', number: 'ADH-2612-01', itemCode: 'FG-ADH20', itemName: 'Tile Adhesive – 20 kg bag', warehouse: 'KL-MAIN', qty: 120, mfgAgo: 4, receivedAgo: 4, expiresIn: 361, status: 'Released' },
   { kind: 'batch', number: 'ADH-2512-07', itemCode: 'FG-ADH20', itemName: 'Tile Adhesive – 20 kg bag', warehouse: 'KL-MAIN', qty: 12, mfgAgo: 350, receivedAgo: 350, expiresIn: 15, status: 'Released' },
 ];
+
+/**
+ * A second company, to show that each company has its own database, numbers, branches and users.
+ * It gets the starting setup only. Replace the name and details with your own under Administration › Companies.
+ */
+export const secondCompany = {
+  code: 'HITECH',
+  name: 'Hitech Pretreads',
+  state: 'Kerala',
+  branches: [{ name: 'Kottayam', state: 'Kerala' }, { name: 'Coimbatore', state: 'Tamil Nadu' }],
+  /** people of the first company who also work here, and as what */
+  users: { priya: 'Accounts', deepa: 'Approver' },
+  partners: [
+    c('C10001', 'Kottayam Transport Co-op', 'Kottayam', 'Kerala', { group: 'Fleet owners', phone: '94470 60001', billTo: 'KK Road, Kottayam 686001', shipTo: 'KK Road, Kottayam 686001' }),
+    c('C10002', 'Coimbatore Lorry Owners', 'Coimbatore', 'Tamil Nadu', { group: 'Fleet owners', phone: '98430 60002', billTo: 'Mettupalayam Road, Coimbatore 641043', shipTo: 'Mettupalayam Road, Coimbatore 641043' }),
+  ],
+  counters: { 'bp:C': 10002, 'bp:V': 30000, 'bp:L': 40000 },
+};

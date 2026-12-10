@@ -3,11 +3,14 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, errorText } from '../api';
 import { Spinner } from '../components/ui';
 import { PATHS } from '../paths';
-import { useAuth } from '../session';
+import { useAuth, type CompanyRef } from '../session';
 
-/** Whole screen (outside the app layout): sign-in form on the left, green aside on the right. */
+/** Whole screen (outside the app layout): sign-in form on the left, orange aside on the right. */
 export default function SignIn() {
-  const { status, signIn } = useAuth();
+  const { status, signIn, enterCompany } = useAuth();
+  /** set after the password was right for someone who works in several companies */
+  const [choose, setChoose] = useState<CompanyRef[] | null>(null);
+  const [entering, setEntering] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const [error, setError] = useState<string | null>(null);
@@ -32,8 +35,8 @@ export default function SignIn() {
     setError(null);
     setBusy(true);
     try {
-      await signIn(username, password);
-      navigate(backTo, { replace: true });
+      const several = await signIn(username, password);
+      if (several) setChoose(several); else navigate(backTo, { replace: true });
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -42,9 +45,40 @@ export default function SignIn() {
     return undefined;
   }
 
+  async function enter(code: string) {
+    setError(null);
+    setEntering(code);
+    try {
+      await enterCompany(code);
+      // a page of one company may not exist in the other, so start from the Dashboard
+      navigate(PATHS.Main, { replace: true });
+    } catch (err) {
+      setError(errorText(err));
+      setEntering(null);
+    }
+  }
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap', background: '#fff' }}>
       <main style={{ flex: '1 1 480px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '48px 24px', boxSizing: 'border-box' }}>
+        {choose ? (
+          <div style={{ width: '100%', maxWidth: 400, display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div>
+              <h1 style={{ margin: 0, fontSize: 28, fontWeight: 700 }}>Choose a company</h1>
+              <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--label)' }}>You work in {choose.length} companies. You can switch later from the top bar.</p>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {choose.map((c, i) => (
+                <button key={c.code} type="button" className="btn2" autoFocus={i === 0} disabled={!!entering} onClick={() => void enter(c.code)}
+                  style={{ height: 56, justifyContent: 'space-between', padding: '0 16px', fontSize: 15, fontWeight: 600 }}>
+                  <span>{c.name}</span>
+                  <span style={{ color: 'var(--muted)', fontWeight: 500, fontSize: 13 }}>{entering === c.code ? <Spinner size={16} /> : c.code}</span>
+                </button>
+              ))}
+            </div>
+            {error && <div role="alert" style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: 'var(--danger-ink)', borderRadius: 8, padding: '10px 12px', fontSize: 13 }}>{error}</div>}
+          </div>
+        ) : (
         <form onSubmit={submit} noValidate style={{ width: '100%', maxWidth: 400, display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ width: 44, height: 44, borderRadius: 11, background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700, fontSize: 22, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>M</div>
@@ -75,17 +109,19 @@ export default function SignIn() {
           </button>
           {config?.demo && (
             <div style={{ fontSize: 13, color: 'var(--label)', background: 'var(--ground)', borderRadius: 8, padding: '10px 12px', lineHeight: 1.5 }}>
-              Demo data: sign in as <b>admin</b> with the password set as <code>SEED_PASSWORD</code> in <code>backend/.env</code>. Other users: anil, meera, ravi (sales), priya (accounts), deepa (approver), biju (shop floor).
+              Demo data: sign in as <b>admin</b> with the password set as <code>SEED_PASSWORD</code> in <code>backend/.env</code>. Other users: anil, meera, ravi (sales), priya (accounts), deepa (approver), biju (shop floor). admin, priya and deepa work in both demo companies.
             </div>
           )}
         </form>
+        )}
       </main>
       <aside style={{ flex: '1 1 420px', background: 'var(--accent)', color: 'var(--on-accent)', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 56, boxSizing: 'border-box', gap: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 40, lineHeight: 1.15, fontWeight: 700, maxWidth: 520 }}>Retreading, orders, invoices and payments for Kerala and Gujarat in one place.</h2>
+        <h2 style={{ margin: 0, fontSize: 40, lineHeight: 1.15, fontWeight: 700, maxWidth: 520 }}>Retreading, orders, invoices and payments for every company and branch in one place.</h2>
         <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 12, fontSize: 16, fontWeight: 500 }}>
           <li>Order Form → Collection → Job Card → Curing → Delivery → Invoice</li>
           <li>Sales Order → A/R Invoice → Incoming Payment</li>
           <li>Credit-limit and below-cost approvals</li>
+          <li>Each company in its own database, one sign-in for all</li>
           <li>Every change kept in the audit trail</li>
         </ul>
       </aside>

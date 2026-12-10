@@ -101,7 +101,7 @@ export default function Payments({ kind }: { kind: PayKind }) {
                       {data.rows.slice((page - 1) * limit, page * limit).map((p) => (
                         <tr key={p.docNum}>
                           <td><Link to={paymentView(kind, p.docNum)} style={{ fontWeight: 600 }}>{p.docNum}</Link></td>
-                          <td><div style={{ fontWeight: 600 }}>{p.bpName}</div><div style={{ fontSize: 12, color: 'var(--muted)' }}>{p.bpCode}</div></td>
+                          <td><div style={{ fontWeight: 600 }}>{p.bpName}</div><div style={{ fontSize: 12, color: 'var(--muted)' }}>{p.bpCode}{p.refund ? ' · Refund to customer' : ''}</div></td>
                           <td>{p.branch}</td>
                           <td>{fmtDate(p.postingDate)}</td>
                           <td>{meansText(p)}</td>

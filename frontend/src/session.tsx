@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, getBranch, getToken, onUnauthorized, setApiBranch, setToken } from './api';
 
+export interface CompanyRef { code: string; name: string }
+
 /** Who is signed in, what their role may do, and which branch they are looking at. */
 export interface SessionUser {
   id: string;
@@ -12,13 +14,17 @@ export interface SessionUser {
   isAdmin: boolean;
   /** screen key → actions ticked for the role (Users & Roles) */
   permissions: Record<string, string[]>;
+  /** may add companies and switch them on and off */
+  platformAdmin: boolean;
+  /** the company this sign-in is working in */
+  company: CompanyRef;
 }
 
 export interface DocTypeMeta { label: string; side: 'sales' | 'purchase'; screen: string; dueLabel: string; copyTo: string[] }
 
 /** Lists the dropdowns are filled from. */
 export interface Meta {
-  company: { name: string; address: string; gstin: string; state: string };
+  company: { code: string; name: string; address: string; gstin: string; state: string };
   branches: { code: string; name: string; state: string; stateCode: string; defaultWarehouse: string }[];
   warehouses: { code: string; name: string; branch: string }[];
   priceLists: string[];
@@ -39,17 +45,24 @@ export interface Session {
   branchLocked: boolean;
   setBranch: (b: string) => void;
   approvalsWaiting: number;
-  /** read the approvals count again (after adding a draft or deciding one) */
+  /** read the approvals count and the list of companies again (after adding a draft, deciding one, or changing a company) */
   refreshApprovals: () => void;
   /** may this role do `action` on `screen`? e.g. can('so', 'Add') */
   can: (screen: string, action: string) => boolean;
+  /** the companies this user may work in (one or more) */
+  companies: CompanyRef[];
+  /** work in another company: new sign-in token, then the app starts again from the Dashboard */
+  switchCompany: (code: string) => Promise<void>;
   signOut: () => void;
 }
 
 interface Auth {
   status: 'loading' | 'out' | 'in';
   session: Session | null;
-  signIn: (username: string, password: string) => Promise<void>;
+  /** answers the companies to pick from when the user has several; otherwise the user is in */
+  signIn: (username: string, password: string) => Promise<CompanyRef[] | null>;
+  /** second step of signing in, for a user with several companies */
+  enterCompany: (code: string) => Promise<void>;
 }
 
 const AuthContext = createContext<Auth | null>(null);
@@ -60,6 +73,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [branch, setBranchState] = useState(getBranch());
   const [approvalsWaiting, setApprovalsWaiting] = useState(0);
+  const [companies, setCompanies] = useState<CompanyRef[]>([]);
 
   const signOut = useCallback(() => {
     setToken(null);
@@ -72,7 +86,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const start = useCallback(async () => {
     const [me, m] = await Promise.all([
-      api.get<{ user: SessionUser; approvalsWaiting: number }>('/auth/me'),
+      api.get<{ user: SessionUser; approvalsWaiting: number; companies: CompanyRef[] }>('/auth/me'),
       api.get<Meta>('/auth/meta'),
     ]);
     // a one-branch user always looks at their own branch
@@ -81,6 +95,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setBranchState(b);
     setUser(me.user);
     setMeta(m);
+    setCompanies(me.companies);
     setApprovalsWaiting(me.approvalsWaiting);
     setStatus('in');
   }, []);
@@ -92,13 +107,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [start, signOut]);
 
   const signIn = useCallback(async (username: string, password: string) => {
-    const res = await api.post<{ token: string }>('/auth/login', { username, password });
+    const res = await api.post<{ token: string; companies: CompanyRef[] }>('/auth/login', { username, password });
     setToken(res.token);
+    // several companies: the sign-in screen asks which one before the app opens
+    if (res.companies.length > 1) return res.companies;
+    await start();
+    return null;
+  }, [start]);
+
+  const enterCompany = useCallback(async (code: string) => {
+    const res = await api.post<{ token: string }>('/auth/company', { company: code });
+    setToken(res.token);
+    // branches belong to a company, so the choice of branch does not carry over
+    setApiBranch('All branches');
     await start();
   }, [start]);
 
+  const switchCompany = useCallback(async (code: string) => {
+    const res = await api.post<{ token: string }>('/auth/company', { company: code });
+    setToken(res.token);
+    setApiBranch('All branches');
+    // start again from the Dashboard so nothing of the other company stays on screen
+    window.location.assign('/');
+  }, []);
+
   const refreshApprovals = useCallback(() => {
-    api.get<{ approvalsWaiting: number }>('/auth/me').then((r) => setApprovalsWaiting(r.approvalsWaiting)).catch(() => undefined);
+    api.get<{ approvalsWaiting: number; companies: CompanyRef[] }>('/auth/me').then((r) => { setApprovalsWaiting(r.approvalsWaiting); setCompanies(r.companies); }).catch(() => undefined);
   }, []);
 
   const setBranch = useCallback((b: string) => {
@@ -113,11 +147,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return {
       user, meta, branch, branchLocked: user.branch !== 'All branches', setBranch, approvalsWaiting, refreshApprovals,
       can: (screen, action) => user.isAdmin || !!user.permissions[screen]?.includes(action),
-      signOut,
+      companies, switchCompany, signOut,
     };
-  }, [status, user, meta, branch, setBranch, approvalsWaiting, refreshApprovals, signOut]);
+  }, [status, user, meta, branch, setBranch, approvalsWaiting, refreshApprovals, companies, switchCompany, signOut]);
 
-  const value = useMemo<Auth>(() => ({ status, session, signIn }), [status, session, signIn]);
+  const value = useMemo<Auth>(() => ({ status, session, signIn, enterCompany }), [status, session, signIn, enterCompany]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

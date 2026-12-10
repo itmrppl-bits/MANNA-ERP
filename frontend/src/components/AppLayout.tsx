@@ -1,8 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { NAV_GROUPS, NAV_MAIN, PATHS, isActive, screenFor, titleFor, type NavItem } from '../paths';
+import { NAV_GROUPS, NAV_MAIN, PATHS, isActive, leaves, screenFor, titleFor, type NavItem } from '../paths';
 import { BellIcon, CloseIcon, MenuIcon, NoAccess, SignOutIcon } from './ui';
 import { useSession, type Session } from '../session';
+import GlobalSearch from './GlobalSearch';
+import TopMenu from './TopMenu';
 
 function Brand({ sub }: { sub: string }) {
   return (
@@ -16,9 +18,9 @@ function Brand({ sub }: { sub: string }) {
   );
 }
 
-/** Main is always open; each other group shows as one link with › until the page is in it. Only what the role may view is listed. */
+/** The phone menu (drawer): Main is always open; each other group shows as one link with › until the page is in it. Only what the role may view is listed. */
 function NavList({ pathname, session }: { pathname: string; session: Session }) {
-  const mayView = (i: NavItem) => session.can(i.screen, 'View');
+  const mayView = (i: NavItem) => (i.platform ? session.user.platformAdmin : session.can(i.screen, 'View'));
   return (
     <>
       <div className="sec">Main</div>
@@ -26,7 +28,7 @@ function NavList({ pathname, session }: { pathname: string; session: Session }) 
         <Link key={i.to} className={'nav' + (isActive(i, pathname) ? ' on' : '')} to={i.to} aria-current={isActive(i, pathname) ? 'page' : undefined}>{i.label}</Link>
       ))}
       {NAV_GROUPS.map((g) => {
-        const items = g.items.filter(mayView);
+        const items = leaves(g).filter(mayView);
         if (!items.length) return null;
         const open = items.some((i) => isActive(i, pathname));
         if (!open) {
@@ -61,6 +63,24 @@ function BranchSelect({ session, style }: { session: Session; style?: CSSPropert
   );
 }
 
+/** Shown only to someone who works in more than one company. Picking one starts the app again in that company. */
+function CompanySelect({ session, style }: { session: Session; style?: CSSProperties }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <>
+      <select className="in" style={style} value={session.user.company.code} disabled={busy} aria-label="Company"
+        onChange={(e) => {
+          setBusy(true); setFailed(null);
+          session.switchCompany(e.target.value).catch((err: unknown) => { setBusy(false); setFailed(err instanceof Error ? err.message : 'Could not switch company.'); });
+        }}>
+        {session.companies.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+      </select>
+      {failed && <span role="alert" style={{ color: 'var(--danger-ink)', fontSize: 12 }}>{failed}</span>}
+    </>
+  );
+}
+
 export default function AppLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -78,23 +98,27 @@ export default function AppLayout() {
 
   const signOut = () => { session.signOut(); navigate(PATHS.SignIn); };
   const guard = screenFor(pathname);
-  const refused = guard && !session.can(guard.screen, 'View');
+  const refused = guard && !(guard.platform ? user.platformAdmin : session.can(guard.screen, 'View'));
+  const several = session.companies.length > 1;
   const showBell = session.can('appr', 'View');
 
   return (
     <div className="shell">
-      <nav aria-label="Main menu" className="sidebar">
-        <Brand sub={session.meta.company.name} />
-        <NavList pathname={pathname} session={session} />
-      </nav>
-
-      <div className="content">
-        <div className="topbar">
+      <header className="appbar">
+        <div className="appbar-row">
           <button type="button" className="tb menu-btn" aria-label="Open menu" onClick={() => setDrawer(true)}><MenuIcon /></button>
+          <Link to={PATHS.Main} className="brand-link" aria-label="Manna ERP, Dashboard"><Brand sub={session.meta.company.name} /></Link>
           <div className="page-title">{titleFor(pathname)}</div>
+          <GlobalSearch />
+          {several && (
+            <label className="branch" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--label)', fontWeight: 600 }}>
+              <span className="lbl-text">Company</span>
+              <CompanySelect session={session} style={{ width: 180, height: 36 }} />
+            </label>
+          )}
           <label className="branch" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--label)', fontWeight: 600 }}>
-            Branch
-            <BranchSelect session={session} style={{ width: 160, height: 36 }} />
+            <span className="lbl-text">Branch</span>
+            <BranchSelect session={session} style={{ width: 140, height: 36 }} />
           </label>
           {showBell && (
             <Link className="tb" to={PATHS.Approvals} aria-label={`Approval requests, ${session.approvalsWaiting} waiting`}>
@@ -105,19 +129,20 @@ export default function AppLayout() {
             </Link>
           )}
           <div className="who" style={{ display: 'flex', alignItems: 'center', gap: 10, paddingLeft: 12, borderLeft: '1px solid var(--line)' }}>
-            <div style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--accent-soft)', color: 'var(--link)', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>{user.name.charAt(0).toUpperCase()}</div>
-            <div style={{ fontSize: 13, lineHeight: 1.3 }}>
-              <div style={{ fontWeight: 600 }}>{user.name}</div>
-              <div style={{ color: 'var(--muted)' }}>{user.role}</div>
+            <div title={`${user.name} · ${user.role}`} style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--accent-soft)', color: 'var(--link)', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flex: 'none' }}>{user.name.charAt(0).toUpperCase()}</div>
+            <div className="who-text" style={{ fontSize: 13, lineHeight: 1.3 }}>
+              <div style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{user.name}</div>
+              <div style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>{user.role}</div>
             </div>
             <button type="button" className="tb" aria-label="Sign out" title="Sign out" onClick={signOut}><SignOutIcon /></button>
           </div>
         </div>
+        <TopMenu pathname={pathname} session={session} />
+      </header>
 
-        <main className="page">
-          {refused ? <NoAccess what={guard.label} role={user.role} /> : <Outlet />}
-        </main>
-      </div>
+      <main className="page">
+        {refused ? <NoAccess what={guard.label} role={user.role} /> : <Outlet />}
+      </main>
 
       {drawer && (
         <>
@@ -127,6 +152,12 @@ export default function AppLayout() {
               <div style={{ flex: 1, minWidth: 0 }}><Brand sub={`${user.name} · ${user.role}`} /></div>
               <button type="button" className="tb" aria-label="Close menu" onClick={() => setDrawer(false)}><CloseIcon /></button>
             </div>
+            {several && (
+              <label style={{ display: 'block', margin: '8px 6px', padding: '8px 12px', background: 'var(--ground)', borderRadius: 8, fontSize: 13, color: 'var(--text-2)' }}>
+                Company
+                <CompanySelect session={session} style={{ height: 36, marginTop: 6, width: '100%' }} />
+              </label>
+            )}
             <label style={{ display: 'block', margin: '8px 6px', padding: '8px 12px', background: 'var(--ground)', borderRadius: 8, fontSize: 13, color: 'var(--text-2)' }}>
               Branch
               <BranchSelect session={session} style={{ height: 36, marginTop: 6, width: '100%' }} />

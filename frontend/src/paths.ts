@@ -71,6 +71,7 @@ export const PATHS = {
 
   // Administration
   Users: '/admin/users',
+  Companies: '/admin/companies',
   Audit: '/admin/audit',
 } as const;
 
@@ -88,29 +89,46 @@ export const businessPartner = (code: string) => `${PATHS.BusinessPartners}/${co
 
 export interface NavItem {
   label: string;
+  /** shorter name for the menu bar */
+  short?: string;
   to: string;
   /** permission screen whose "View" shows this item (Users & Roles) */
   screen: string;
   /** when set, only the exact path lights the item (otherwise sub-pages light it too) */
   exact?: boolean;
+  /** shown only to the person who looks after all companies; `screen` is not used then */
+  platform?: boolean;
 }
-export interface NavGroup { label: string; items: NavItem[] }
+/** A sub-menu inside a module: opens to the right, like Inventory › Inventory Transactions in SAP. */
+export interface NavSub { label: string; items: NavItem[] }
+export type NavEntry = NavItem | NavSub;
+export interface NavGroup { label: string; items: NavEntry[] }
 
-/** The sidebar: "Main" is always open; a group opens when the current page is in it. */
+export const isSub = (e: NavEntry): e is NavSub => 'items' in e;
+/** Every screen of a module, sub-menus included. */
+export const leaves = (g: { items: NavEntry[] }): NavItem[] => g.items.flatMap((e) => (isSub(e) ? e.items : [e]));
+
+/** The menu: "Main" items are links in the menu bar, each module is a dropdown with sub-menus (on phones, a list in the drawer). */
 export const NAV_MAIN: NavItem[] = [
   { label: 'Dashboard', to: PATHS.Main, screen: 'dash', exact: true },
-  { label: 'Approval Requests', to: PATHS.Approvals, screen: 'appr' },
+  { label: 'Approval Requests', short: 'Approvals', to: PATHS.Approvals, screen: 'appr' },
 ];
 
+/** The modules, grouped the way SAP Business One groups them. */
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Retreading',
     items: [
-      { label: 'Production board', to: PATHS.RTBoard, screen: 'rt' },
       { label: 'Order Form', to: PATHS.RTOrders, screen: 'rt' },
       { label: 'Collection', to: PATHS.RTCollection, screen: 'rt' },
-      { label: 'Job Cards', to: PATHS.RTJobCards, screen: 'rt' },
-      { label: 'Curing', to: PATHS.RTCuring, screen: 'rt' },
+      {
+        label: 'Shop Floor',
+        items: [
+          { label: 'Production Board', to: PATHS.RTBoard, screen: 'rt' },
+          { label: 'Job Cards', to: PATHS.RTJobCards, screen: 'rt' },
+          { label: 'Curing', to: PATHS.RTCuring, screen: 'rt' },
+        ],
+      },
       { label: 'Deliveries', to: PATHS.RTDeliveries, screen: 'rt' },
       { label: 'Invoices', to: PATHS.RTInvoices, screen: 'rt' },
     ],
@@ -136,20 +154,45 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: 'Business Partners',
+    items: [
+      { label: 'Business Partner Master Data', to: PATHS.BusinessPartners, screen: 'cust' },
+      { label: 'Customers', to: PATHS.Customers, screen: 'cust' },
+    ],
+  },
+  {
     label: 'Banking',
     items: [
-      { label: 'Incoming Payments', to: PATHS.Payments, screen: 'pay' },
-      { label: 'Outgoing Payments', to: PATHS.OutgoingPayments, screen: 'vpay' },
+      {
+        label: 'Incoming Payments',
+        items: [
+          { label: 'Incoming Payments', to: PATHS.Payments, screen: 'pay' },
+          { label: 'Add Incoming Payment', to: PATHS.Payment, screen: 'pay', exact: true },
+        ],
+      },
+      {
+        label: 'Outgoing Payments',
+        items: [
+          { label: 'Outgoing Payments', to: PATHS.OutgoingPayments, screen: 'vpay' },
+          { label: 'Add Outgoing Payment', to: PATHS.OutgoingPayment, screen: 'vpay', exact: true },
+        ],
+      },
     ],
   },
   {
     label: 'Inventory',
     items: [
+      { label: 'Item Master Data', to: PATHS.Items, screen: 'cust' },
       { label: 'Stock', to: PATHS.Stock, screen: 'stock' },
-      { label: 'Inventory Transfer', to: PATHS.InventoryTransfer, screen: 'stock' },
-      { label: 'Goods Receipt', to: PATHS.GoodsReceipt, screen: 'stock' },
-      { label: 'Goods Issue', to: PATHS.GoodsIssue, screen: 'stock' },
-      { label: 'Inventory Counting', to: PATHS.InventoryCounting, screen: 'stock' },
+      {
+        label: 'Inventory Transactions',
+        items: [
+          { label: 'Goods Receipt', to: PATHS.GoodsReceipt, screen: 'stock' },
+          { label: 'Goods Issue', to: PATHS.GoodsIssue, screen: 'stock' },
+          { label: 'Inventory Transfer', to: PATHS.InventoryTransfer, screen: 'stock' },
+          { label: 'Inventory Counting', to: PATHS.InventoryCounting, screen: 'stock' },
+        ],
+      },
       { label: 'Batches & Serials', to: PATHS.Batches, screen: 'stock' },
     ],
   },
@@ -169,18 +212,15 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: 'Master Data',
-    items: [
-      { label: 'Business Partners', to: PATHS.BusinessPartners, screen: 'cust' },
-      { label: 'Customers', to: PATHS.Customers, screen: 'cust' },
-      { label: 'Items', to: PATHS.Items, screen: 'cust' },
-    ],
-  },
-  {
     label: 'Reports',
     items: [
-      { label: 'Sales Analysis', to: PATHS.Reports, screen: 'rep' },
-      { label: 'Receivables Aging', to: PATHS.ReportsAging, screen: 'rep' },
+      {
+        label: 'Sales and Receivables',
+        items: [
+          { label: 'Sales Analysis', to: PATHS.Reports, screen: 'rep' },
+          { label: 'Receivables Aging', to: PATHS.ReportsAging, screen: 'rep' },
+        ],
+      },
     ],
   },
   {
@@ -188,6 +228,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Users & Roles', to: PATHS.Users, screen: 'users' },
       { label: 'Audit Trail', to: PATHS.Audit, screen: 'audit' },
+      { label: 'Companies', to: PATHS.Companies, screen: 'companies', platform: true },
     ],
   },
 ];
@@ -200,13 +241,13 @@ export function isActive(item: NavItem, pathname: string): boolean {
 /** Title of the current page, for the phone top bar. */
 export function titleFor(pathname: string): string {
   for (const i of NAV_MAIN) if (isActive(i, pathname)) return i.label;
-  for (const g of NAV_GROUPS) for (const i of g.items) if (isActive(i, pathname)) return i.label;
+  for (const g of NAV_GROUPS) for (const i of leaves(g)) if (isActive(i, pathname)) return i.label;
   return 'Manna ERP';
 }
 
 /** The permission screen that guards a URL, or null for one anyone signed in may open. */
-export function screenFor(pathname: string): { screen: string; label: string } | null {
+export function screenFor(pathname: string): { screen: string; label: string; platform?: boolean } | null {
   for (const i of NAV_MAIN) if (isActive(i, pathname)) return { screen: i.screen, label: i.label };
-  for (const g of NAV_GROUPS) for (const i of g.items) if (isActive(i, pathname)) return { screen: i.screen, label: i.label };
+  for (const g of NAV_GROUPS) for (const i of leaves(g)) if (isActive(i, pathname)) return { screen: i.screen, label: i.label, platform: i.platform };
   return null;
 }

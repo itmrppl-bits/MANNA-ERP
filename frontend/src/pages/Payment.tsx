@@ -14,6 +14,8 @@ interface Partner { code: string; name: string; branch: string }
 interface OpenInvoice {
   docType: string; docNum: number; label: string; bpRef?: string; postingDate: string; dueDate?: string;
   total: number; balance: number; overdue: boolean; retreadNo?: string;
+  /** an A/R credit memo: its credit left is set against the ticked invoices */
+  credit?: boolean;
 }
 interface OpenInvoicesResponse {
   partner: { code: string; name: string; branch: string; balance: number };
@@ -89,29 +91,38 @@ export default function Payment({ kind }: { kind: PayKind }) {
     const text = ticks[keyOf(v)];
     const on = text !== undefined;
     const amount = on ? parseAmount(text) : 0;
-    const problem = !on ? '' : amount === null ? 'Type a number' : amount > v.balance + 0.005 ? 'More than the balance' : amount === 0 ? 'Type an amount, or untick' : '';
+    const problem = !on ? '' : amount === null ? 'Type a number' : amount > v.balance + 0.005 ? (v.credit ? 'More than the credit left' : 'More than the balance') : amount === 0 ? 'Type an amount, or untick' : '';
     return { v, on, text: text ?? '', amount: amount ?? 0, problem };
   });
-  const applied = lines.reduce((t, l) => (l.on && !l.problem ? addMoney(t, l.amount) : t), 0);
-  const openTotal = invoices.reduce((t, v) => addMoney(t, v.balance), 0);
+  /** ticked on invoices */
+  const applied = lines.reduce((t, l) => (l.on && !l.problem && !l.v.credit ? addMoney(t, l.amount) : t), 0);
+  /** credit used from ticked credit memos */
+  const creditUsed = lines.reduce((t, l) => (l.on && !l.problem && l.v.credit ? addMoney(t, l.amount) : t), 0);
+  const openTotal = invoices.reduce((t, v) => addMoney(t, v.credit ? -v.balance : v.balance), 0);
   const rowProblem = lines.some((l) => l.problem);
   const cashN = parseAmount(cash);
   const transferN = parseAmount(transfer);
   const amountsOk = cashN !== null && transferN !== null;
   const received = addMoney(cashN ?? 0, transferN ?? 0);
-  const onAccount = Math.round((received - applied) * 100) / 100;
+  const onAccount = Math.round((received + creditUsed - applied) * 100) / 100;
+  /** what the money still has to cover once the credit is used */
+  const toCollect = Math.max(0, Math.round((applied - creditUsed) * 100) / 100);
   const allOn = invoices.length > 0 && lines.every((l) => l.on);
 
   let status: { tone: 'ok' | 'bad' | 'note'; text: string };
   if (!bpCode) status = { tone: 'note', text: `Choose the ${partnerWord} first.` };
   else if (rowProblem) status = { tone: 'bad', text: 'Correct the amounts marked in red in the invoices table.' };
   else if (!amountsOk) status = { tone: 'bad', text: 'Type the cash and transfer amounts as numbers, like 25000 or 25000.50.' };
-  else if (received <= 0) status = { tone: 'note', text: `Type the cash or bank transfer amount ${def.verb}.` };
-  else if (onAccount < -0.005) status = { tone: 'bad', text: `Applied ${f2(applied)} is more than the ${f2(received)} ${def.verb}. Type a bigger amount, or apply less.` };
+  else if (creditUsed > 0 && applied === 0) status = { tone: 'bad', text: 'A credit memo is used against an invoice: tick an invoice too. To pay the credit back instead, open the credit memo and choose Refund.' };
+  else if (creditUsed > applied + 0.005) status = { tone: 'bad', text: `Credit used ${f2(creditUsed)} is more than the ${f2(applied)} ticked on invoices. Use less credit.` };
+  else if (received <= 0 && creditUsed <= 0) status = { tone: 'note', text: `Type the cash or bank transfer amount ${def.verb}.` };
+  else if (onAccount < -0.005) status = { tone: 'bad', text: `Applied ${f2(applied)} is more than the ${f2(received)} ${def.verb}${creditUsed ? ` plus ${f2(creditUsed)} credit` : ''}. Type a bigger amount, or apply less.` };
+  else if (creditUsed > 0 && received <= 0 && onAccount <= 0.005) status = { tone: 'ok', text: `Balanced – the credit covers the invoice${applied > 0 ? '' : 's'}. No money changes hands.` };
   else if (applied === 0) status = { tone: 'note', text: `No invoice is ticked. The whole ${f2(received)} stays on account for ${partnerName}.` };
   else if (onAccount > 0.005) status = { tone: 'note', text: `${f2(onAccount)} is not applied to an invoice. It stays on account for ${partnerName}.` };
   else status = { tone: 'ok', text: 'Balanced – ready to add.' };
-  const ready = !!bpCode && !rowProblem && amountsOk && received > 0 && onAccount >= -0.005;
+  const ready = !!bpCode && !rowProblem && amountsOk && (received > 0 || creditUsed > 0) && onAccount >= -0.005
+    && (creditUsed === 0 || (applied > 0 && creditUsed <= applied + 0.005));
 
   const clearError = (field: FieldName) => { if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined })); };
 
@@ -129,7 +140,7 @@ export default function Payment({ kind }: { kind: PayKind }) {
   });
   const toggleAll = () => setTicks(allOn ? {} : Object.fromEntries(invoices.map((v) => [keyOf(v), ticks[keyOf(v)] ?? String(v.balance)])));
 
-  const fillTransfer = () => { setTransfer(String(Math.max(0, Math.round((applied - (cashN ?? 0)) * 100) / 100))); clearError('amount'); };
+  const fillTransfer = () => { setTransfer(String(Math.max(0, Math.round((toCollect - (cashN ?? 0)) * 100) / 100))); clearError('amount'); };
 
   const [save, busy] = useAction(
     async () => {
@@ -245,10 +256,11 @@ export default function Payment({ kind }: { kind: PayKind }) {
                   </thead>
                   <tbody>
                     {lines.map(({ v, on, text, problem }) => (
-                      <tr key={keyOf(v)}>
-                        <td><input type="checkbox" checked={on} disabled={busy} onChange={() => toggle(v)} aria-label={`Pay ${v.label}`} /></td>
+                      <tr key={keyOf(v)} style={v.credit ? { background: '#F0FDF4' } : undefined}>
+                        <td><input type="checkbox" checked={on} disabled={busy} onChange={() => toggle(v)} aria-label={v.credit ? `Use the credit of ${v.label}` : `Pay ${v.label}`} /></td>
                         <td>
                           <DocLink docType={v.docType} docNum={v.docNum} style={{ fontWeight: 600 }}>{v.label}</DocLink>
+                          {v.credit && <div style={{ fontSize: 12, color: '#166534', fontWeight: 600 }}>Credit – lowers what is due</div>}
                           {v.retreadNo && (
                             <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                               {session.can('rt', 'View') ? <Link to={rtInvoice(v.retreadNo)} style={{ color: 'var(--muted)' }}>{v.retreadNo}</Link> : v.retreadNo}
@@ -257,12 +269,12 @@ export default function Payment({ kind }: { kind: PayKind }) {
                         </td>
                         <td>{v.bpRef || '–'}</td>
                         <td>{fmtDate(v.postingDate)}</td>
-                        <td><span style={v.overdue ? { color: 'var(--danger-ink)', fontWeight: 600 } : undefined}>{fmtDate(v.dueDate)}{v.overdue ? ' · Overdue' : ''}</span></td>
-                        <td className="r">{f2(v.total)}</td>
-                        <td className="r">{f2(v.balance)}</td>
+                        <td>{v.credit ? '–' : <span style={v.overdue ? { color: 'var(--danger-ink)', fontWeight: 600 } : undefined}>{fmtDate(v.dueDate)}{v.overdue ? ' · Overdue' : ''}</span>}</td>
+                        <td className="r">{v.credit ? `− ${f2(v.total)}` : f2(v.total)}</td>
+                        <td className="r">{v.credit ? `− ${f2(v.balance)}` : f2(v.balance)}</td>
                         <td className="r">
                           <input className="in" inputMode="decimal" style={{ width: 140, height: 36, textAlign: 'right' }} value={text} disabled={!on || busy}
-                            aria-label={`Amount for ${v.label}`} aria-invalid={problem ? true : undefined}
+                            aria-label={v.credit ? `Credit to use from ${v.label}` : `Amount for ${v.label}`} aria-invalid={problem ? true : undefined}
                             onChange={(e) => setTicks((old) => ({ ...old, [keyOf(v)]: e.target.value }))} />
                           {problem && <div className="field-err" style={{ fontSize: 11, marginTop: 3 }}>{problem}</div>}
                         </td>
@@ -271,7 +283,7 @@ export default function Payment({ kind }: { kind: PayKind }) {
                   </tbody>
                   <tfoot>
                     <tr style={{ fontWeight: 700, background: 'var(--th-bg)' }}>
-                      <td /><td colSpan={5}>Total</td><td className="r">{f2(openTotal)}</td><td className="r">{f2(applied)}</td>
+                      <td /><td colSpan={5}>Total{creditUsed > 0 ? ' (invoices less credit)' : ''}</td><td className="r">{f2(openTotal)}</td><td className="r">{f2(Math.round((applied - creditUsed) * 100) / 100)}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -319,8 +331,8 @@ export default function Payment({ kind }: { kind: PayKind }) {
             </Field>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-            <button type="button" className="btn2" disabled={busy || applied <= 0 || cashN === null} onClick={fillTransfer}>{verbTitle(kind)} = Applied</button>
-            <span style={{ fontSize: 12, color: 'var(--muted)' }}>Sets the transfer amount to what is ticked, less the cash.</span>
+            <button type="button" className="btn2" disabled={busy || toCollect <= 0 || cashN === null} onClick={fillTransfer}>{verbTitle(kind)} = Applied</button>
+            <span style={{ fontSize: 12, color: 'var(--muted)' }}>Sets the transfer amount to what is ticked, less any credit used and the cash.</span>
           </div>
           <Field label="Remarks" htmlFor="rm">
             <textarea id="rm" className="in" style={{ height: 64, resize: 'vertical' }} value={remarks} maxLength={500} disabled={busy} onChange={(e) => setRemarks(e.target.value)} />
@@ -330,6 +342,8 @@ export default function Payment({ kind }: { kind: PayKind }) {
         <section className="card" aria-label="Summary" style={{ flex: '1 1 320px', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14 }}>
           <div style={sumRow}><span style={{ color: 'var(--label)' }}>{verbTitle(kind)} (cash + transfer)</span><b className="r">{f2(received)}</b></div>
           <div style={sumRow}><span style={{ color: 'var(--label)' }}>Applied to invoices</span><b className="r">{f2(applied)}</b></div>
+          {creditUsed > 0 && <div style={sumRow}><span style={{ color: 'var(--label)' }}>Credit memos used</span><b className="r" style={{ color: '#166534' }}>− {f2(creditUsed)}</b></div>}
+          {creditUsed > 0 && <div style={sumRow}><span style={{ color: 'var(--label)' }}>Still to {kind === 'incoming' ? 'receive' : 'pay'}</span><b className="r">{f2(toCollect)}</b></div>}
           <div style={sumRow}><span style={{ color: 'var(--label)' }}>On account</span><b className="r">{f2(Math.max(0, onAccount))}</b></div>
           <div role="status" style={{ borderRadius: 8, padding: '10px 12px', fontSize: 13, fontWeight: 600, lineHeight: 1.45,
             ...(status.tone === 'ok' ? { background: 'var(--accent-soft)', color: '#14532D' } : status.tone === 'bad' ? { background: '#FEF2F2', color: 'var(--danger-ink)' } : { background: 'var(--line-soft)', color: 'var(--text-2)' }) }}>
@@ -340,7 +354,7 @@ export default function Payment({ kind }: { kind: PayKind }) {
             {busy ? 'Adding…' : 'Add payment'}
           </button>
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-            After adding, invoices paid in full close and the {partnerWord}'s balance drops by the amount {def.verb}.
+            After adding, invoices paid in full and credit memos used up close, and the {partnerWord}'s balance drops by the amount {def.verb}.
           </div>
         </section>
       </div>

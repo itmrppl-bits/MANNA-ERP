@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { config } from '../config.js';
+import { companyDetails } from '../services/companies.js';
 import { BusinessPartner, Document, Item, JobCard, RetreadDelivery, RetreadOrder, RT_STAGE, RT_STAGES } from '../models/index.js';
 import { branchScope, can, ownBranchOnly } from '../middleware/auth.js';
 import { bad, escapeRe, notFound, round2, today, wrap } from '../lib/util.js';
@@ -185,7 +185,7 @@ router.get('/invoices/:invoiceNo', can('rt', 'View'), wrap(async (req, res) => {
     Item.find({ code: { $in: doc.lines.map((l) => l.itemCode) } }).select('code hsn').lean(),
   ]);
   res.json({
-    invoice: doc, summary: invoiceRow(doc, today()), company: config.company,
+    invoice: doc, summary: invoiceRow(doc, today()), company: companyDetails(req.company),
     /** service accounting code per item, printed on the tax invoice */
     sac: Object.fromEntries(items.map((i) => [i.code, i.hsn || ''])),
     customer: bp ? { code: bp.code, name: bp.name, address: bp.billTo || bp.shipTo, gstin: bp.gstin, phone: bp.phone, terms: bp.paymentTerms } : null,

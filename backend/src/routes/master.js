@@ -1,10 +1,12 @@
 import { Router } from 'express';
-import { Branch, BusinessPartner, Document, GLAccount, Item, User, Warehouse } from '../models/index.js';
+import { Branch, BusinessPartner, Document, GLAccount, Item, Warehouse } from '../models/index.js';
 import { can, branchScope } from '../middleware/auth.js';
 import { bad, escapeRe, notFound, num, round2, wrap } from '../lib/util.js';
 import { audit } from '../services/audit.js';
 import { nextPartnerCode } from '../services/numbering.js';
 import { docLabel, openAmount } from '../services/documents.js';
+
+import { companyUsers } from '../services/companies.js';
 
 const router = Router();
 
@@ -238,8 +240,8 @@ router.get('/lookup/items', wrap(async (req, res) => {
   res.json({ rows });
 }));
 
-router.get('/lookup/people', wrap(async (_req, res) => {
-  const rows = await User.find({ active: true }).sort({ name: 1 }).select('name username role branch').lean();
+router.get('/lookup/people', wrap(async (req, res) => {
+  const rows = (await companyUsers(req.company.code, { activeOnly: true })).sort((a, b) => a.name.localeCompare(b.name));
   res.json({ rows: rows.map((u) => ({ name: u.name, username: u.username, role: u.role, branch: u.branch })) });
 }));
 

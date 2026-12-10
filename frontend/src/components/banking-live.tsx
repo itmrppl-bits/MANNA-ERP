@@ -18,6 +18,8 @@ export interface PaymentDoc {
   cashAccount?: string; bankAccount?: string;
   amount: number; applied: PaymentApplied[]; onAccount: number; remarks?: string;
   status: 'posted' | 'cancelled'; createdBy?: string; createdAt?: string;
+  /** an outgoing payment that pays a customer back the credit of an A/R credit memo */
+  refund?: boolean;
 }
 
 export interface MoneyAccount { code: string; name: string; kind: 'cash' | 'bank' }

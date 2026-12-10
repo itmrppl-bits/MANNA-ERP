@@ -1,23 +1,33 @@
 import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
-import { Role, User } from '../models/index.js';
+import { Company, Role, User } from '../models/index.js';
+import { runInCompany } from '../lib/tenant.js';
 import { forbidden, HttpError } from '../lib/util.js';
 
-export function signToken(user) {
-  return jwt.sign({ sub: String(user._id), u: user.username }, config.jwtSecret, { expiresIn: config.jwtExpires });
+/** The token names the user and the company they are working in. Switching company gives a new token. */
+export function signToken(user, companyCode) {
+  return jwt.sign({ sub: String(user._id), u: user.username, c: companyCode }, config.jwtSecret, { expiresIn: config.jwtExpires });
 }
 
-/** What the screens need to know about the signed-in user. */
-export async function sessionOf(user) {
-  const role = await Role.findOne({ name: user.role }).lean();
+/**
+ * What the screens need to know about the signed-in user in one company.
+ * Reads the role from the company's database, so call it inside runInCompany().
+ */
+export async function sessionOf(user, access, company) {
+  const role = await Role.findOne({ name: access.role }).lean();
   return {
-    id: String(user._id), username: user.username, name: user.name, role: user.role,
-    branch: user.branch || 'All branches',
+    id: String(user._id), username: user.username, name: user.name, role: access.role,
+    branch: access.branch || 'All branches',
     isAdmin: !!role?.isAdmin, permissions: role?.permissions || {},
+    platformAdmin: !!user.platformAdmin,
+    company: { code: company.code, name: company.name },
   };
 }
 
-/** Every /api route except sign-in needs a valid token of a user who is still switched on. */
+/**
+ * Every /api route except sign-in needs a valid token of a user who may still work in the company
+ * the token names. The rest of the request then runs inside that company's database.
+ */
 export async function requireAuth(req, _res, next) {
   try {
     const header = req.headers.authorization || '';
@@ -27,9 +37,15 @@ export async function requireAuth(req, _res, next) {
     try { payload = jwt.verify(token, config.jwtSecret); } catch { throw new HttpError(401, 'Your sign-in has ended. Sign in again.'); }
     const user = await User.findById(payload.sub).lean();
     if (!user) throw new HttpError(401, 'This user no longer exists');
-    if (!user.active) throw new HttpError(401, 'This user is switched off. Ask your administrator to switch you back on.');
-    req.user = await sessionOf(user);
-    next();
+    const company = payload.c ? await Company.findOne({ code: payload.c }).lean() : null;
+    if (!company || !company.active) throw new HttpError(401, 'This company is switched off. Sign in again.');
+    const access = (user.access || []).find((a) => a.company === company.code);
+    if (!access || access.active === false) throw new HttpError(401, `You are switched off in ${company.name}. Ask your administrator to switch you back on.`);
+    await runInCompany(company, async () => {
+      req.company = company;
+      req.user = await sessionOf(user, access, company);
+      next();
+    });
   } catch (err) { next(err); }
 }
 
@@ -38,6 +54,10 @@ export const allowed = (user, screen, action) => !!user && (user.isAdmin || !!us
 /** Route guard: the role must have this action ticked for this screen in Users & Roles. */
 export const can = (screen, action) => (req, _res, next) =>
   (allowed(req.user, screen, action) ? next() : next(forbidden(`Your role (${req.user?.role}) may not do this. Ask an administrator for "${action}" on this screen.`)));
+
+/** Route guard: only someone who looks after all companies. */
+export const platformOnly = (req, _res, next) =>
+  (req.user?.platformAdmin ? next() : next(forbidden('Only a company administrator of the whole group may do this.')));
 
 /**
  * One-branch users may open and change only their own branch's records, also when they type a number

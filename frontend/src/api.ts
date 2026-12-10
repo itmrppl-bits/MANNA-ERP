@@ -12,6 +12,8 @@ export interface ApiDetails {
   /** row number (1-based) → field → message */
   rows?: Record<string, Record<string, string>>;
   early?: boolean;
+  /** the user name already signs in to another company */
+  existing?: boolean;
 }
 
 export class ApiError extends Error {

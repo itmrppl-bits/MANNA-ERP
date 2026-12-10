@@ -2,6 +2,7 @@
  * Look at what one API route answers, without starting the server by hand:
  *   node test/peek.mjs GET /stock
  *   node test/peek.mjs GET "/docs/salesOrder?status=open" --as anil
+ *   node test/peek.mjs GET /business-partners --company HITECH
  *   node test/peek.mjs POST /docs/salesOrder/preview '{"bpCode":"C10014","lines":[{"itemCode":"ITM-1001","qty":5}]}'
  * Signs in with the seed password from .env. Prints the status and the JSON (long arrays are cut to 3 rows).
  * POST and PUT really write to the database – use them with care, or re-seed afterwards.
@@ -13,6 +14,8 @@ import { createApp } from '../src/app.js';
 const args = process.argv.slice(2);
 const asAt = args.indexOf('--as');
 const username = asAt >= 0 ? args.splice(asAt, 2)[1] : 'admin';
+const coAt = args.indexOf('--company');
+const company = coAt >= 0 ? args.splice(coAt, 2)[1] : config.company.code;
 const full = args.includes('--full');
 if (full) args.splice(args.indexOf('--full'), 1);
 const [method = 'GET', path = '/health', body] = args;
@@ -29,7 +32,7 @@ const cut = (v, depth = 0) => {
 await mongoose.connect(config.mongoUri);
 const server = createApp().listen(0);
 const base = `http://127.0.0.1:${server.address().port}/api`;
-const login = await (await fetch(`${base}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: config.seedPassword }) })).json();
+const login = await (await fetch(`${base}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: config.seedPassword, company }) })).json();
 const res = await fetch(base + path, {
   method: method.toUpperCase(),
   headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` },

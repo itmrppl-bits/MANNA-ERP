@@ -1,3 +1,4 @@
+export * from './platform.js';
 export * from './master.js';
 export * from './admin.js';
 export * from './documents.js';

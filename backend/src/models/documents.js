@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
+import { tenantModel } from '../lib/tenant.js';
 
-const { Schema, model } = mongoose;
+const { Schema } = mongoose;
+const model = tenantModel;
 
 /**
  * Marketing documents. One collection for all ten types; `copyTo` is the chain the screens offer.
@@ -102,7 +104,10 @@ const paymentSchema = new Schema({
   cashAccount: String,
   bankAccount: String,
   amount: { type: Number, required: true },
+  /** invoices settled (and, on an incoming payment, A/R credit memos used up against them) */
   applied: [{ _id: false, docType: String, docNum: Number, amount: Number }],
+  /** an outgoing payment that pays a customer back the credit of an A/R credit memo */
+  refund: { type: Boolean, default: false },
   onAccount: { type: Number, default: 0 },
   remarks: String,
   status: { type: String, enum: ['posted', 'cancelled'], default: 'posted' },

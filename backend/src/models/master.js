@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
+import { tenantModel } from '../lib/tenant.js';
 
-const { Schema, model } = mongoose;
+const { Schema } = mongoose;
+const model = tenantModel;
 
 /** A branch is also a number series: document number = type base + seriesOffset + running number. */
 const branchSchema = new Schema({

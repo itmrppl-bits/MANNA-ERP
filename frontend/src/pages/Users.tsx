@@ -6,7 +6,7 @@ import { fmtDateTime } from '../format';
 import { useAction, useApi } from '../hooks';
 import { useSession } from '../session';
 
-interface UserRow { id: string; name: string; userName: string; role: string; branch: string; active: boolean; lastSignIn?: string }
+interface UserRow { id: string; name: string; userName: string; role: string; branch: string; active: boolean; lastSignIn?: string; /** how many companies this person works in */ companies?: number }
 interface RoleRow { name: string; isAdmin: boolean; permissions: Record<string, string[]> }
 interface UsersResponse { users: UserRow[]; roles: RoleRow[] }
 type Permissions = Record<string, string[]>;
@@ -25,28 +25,39 @@ function AddUser({ roles, onAdded }: { roles: RoleRow[]; onAdded: () => void }) 
   const [role, setRole] = useState(firstRole);
   const [branch, setBranch] = useState(ALL_BRANCHES);
   const [password, setPassword] = useState('');
+  /** the person already signs in to another company and only needs a role here */
+  const [existing, setExisting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const fe = (field: string) => fieldErr(error, field);
 
   const [add, busy] = useAction(async () => {
     setError(null);
-    await api.post<{ id: string }>('/users', { name: name.trim(), userName: userName.trim(), role, branch, password });
-    toast.ok(`User ${userName.trim()} added. They can sign in now.`);
+    await api.post<{ id: string }>('/users', existing ? { userName: userName.trim(), role, branch, existing: true } : { name: name.trim(), userName: userName.trim(), role, branch, password });
+    toast.ok(existing ? `${userName.trim()} can now work in ${session.user.company.name} with the password they already have.` : `User ${userName.trim()} added. They can sign in now.`);
     setName(''); setUserName(''); setPassword('');
     onAdded();
   }, setError);
 
   const known = !!error?.details?.field && ['name', 'userName', 'role', 'branch', 'password'].includes(error.details.field);
-  const ready = name.trim() !== '' && userName.trim() !== '' && password !== '' && role !== '';
+  const ready = userName.trim() !== '' && role !== '' && (existing || (name.trim() !== '' && password !== ''));
+  const offerExisting = session.companies.length > 1 || session.user.platformAdmin || existing || !!error?.details?.existing;
 
   return (
     <section className="card no-print" style={{ flex: '2 1 340px', padding: '20px 24px' }}>
       <form onSubmit={(e) => { e.preventDefault(); if (ready) void add(); }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h2 style={{ margin: 0, fontSize: 16 }}>Add user</h2>
-        <Field label="Name" htmlFor="us-name" error={fe('name')}>
-          <input id="us-name" className="in" placeholder="Full name" value={name} maxLength={80} aria-invalid={fe('name') ? true : undefined} onChange={(e) => { setError(null); setName(e.target.value); }} />
-        </Field>
-        <Field label="User name" htmlFor="us-user" error={fe('userName')} hint="Small letters, digits, . - _ · 3–30 characters · cannot change later">
+        {offerExisting && (
+          <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13, cursor: 'pointer' }}>
+            <input type="checkbox" checked={existing} style={{ marginTop: 2 }} onChange={(e) => { setError(null); setExisting(e.target.checked); }} />
+            <span><b>Already has a sign-in</b> in another company<br /><span style={{ color: 'var(--muted)' }}>They keep their name and password and get a role here.</span></span>
+          </label>
+        )}
+        {!existing && (
+          <Field label="Name" htmlFor="us-name" error={fe('name')}>
+            <input id="us-name" className="in" placeholder="Full name" value={name} maxLength={80} aria-invalid={fe('name') ? true : undefined} onChange={(e) => { setError(null); setName(e.target.value); }} />
+          </Field>
+        )}
+        <Field label="User name" htmlFor="us-user" error={fe('userName')} hint={existing ? 'The user name they sign in with today' : 'Small letters, digits, . - _ · 3–30 characters · cannot change later'}>
           <input id="us-user" className="in" style={mono} placeholder="e.g. anil.k" autoComplete="off" value={userName} maxLength={30} aria-invalid={fe('userName') ? true : undefined}
             onChange={(e) => { setError(null); setUserName(e.target.value.toLowerCase().replace(/\s/g, '')); }} />
         </Field>
@@ -63,13 +74,15 @@ function AddUser({ roles, onAdded }: { roles: RoleRow[]; onAdded: () => void }) 
             </select>
           </Field>
         </div>
-        <Field label="Password" htmlFor="us-pass" error={fe('password')} hint="At least 4 characters. Tell the person yourself; it is not shown again.">
-          <input id="us-pass" className="in" type="password" autoComplete="new-password" value={password} maxLength={100} aria-invalid={fe('password') ? true : undefined}
-            onChange={(e) => { setError(null); setPassword(e.target.value); }} />
-        </Field>
+        {!existing && (
+          <Field label="Password" htmlFor="us-pass" error={fe('password')} hint="At least 4 characters. Tell the person yourself; it is not shown again.">
+            <input id="us-pass" className="in" type="password" autoComplete="new-password" value={password} maxLength={100} aria-invalid={fe('password') ? true : undefined}
+              onChange={(e) => { setError(null); setPassword(e.target.value); }} />
+          </Field>
+        )}
         <div style={{ fontSize: 12, color: 'var(--label)', background: 'var(--ground)', borderRadius: 8, padding: '10px 12px' }}>A user tied to a branch sees and writes only that branch's documents.</div>
         {error && !known && <ErrorBox title="Not added." error={error} />}
-        <button type="submit" className="btn" style={{ justifyContent: 'center' }} disabled={busy || !ready}>{busy ? 'Adding…' : 'Add user'}</button>
+        <button type="submit" className="btn" style={{ justifyContent: 'center' }} disabled={busy || !ready}>{busy ? 'Adding…' : existing ? 'Give access' : 'Add user'}</button>
       </form>
     </section>
   );
@@ -132,7 +145,7 @@ function UsersTab({ users, roles, canManage, reload }: { users: UserRow[]; roles
                 return [
                   <tr key={u.id}>
                     <td style={{ fontWeight: 600 }}>{u.name}{self && <span style={{ fontWeight: 400, color: 'var(--muted)' }}> (you)</span>}</td>
-                    <td style={mono}>{u.userName}</td>
+                    <td style={mono}>{u.userName}{(u.companies ?? 1) > 1 && <div style={{ fontFamily: 'inherit', fontSize: 11, color: 'var(--muted)' }}>also in {(u.companies ?? 1) - 1} other compan{(u.companies ?? 1) - 1 === 1 ? 'y' : 'ies'}</div>}</td>
                     <td>
                       {canManage ? (
                         <select className="in" style={{ height: 34, width: 170 }} aria-label={`Role of ${u.name}`} value={u.role} disabled={self || !!busyId} title={self ? 'You cannot change your own role' : undefined}
@@ -177,7 +190,7 @@ function UsersTab({ users, roles, canManage, reload }: { users: UserRow[]; roles
                           <button type="button" className="btn2" style={{ height: 36 }} disabled={busy} onClick={() => setPass(null)}>Cancel</button>
                         </form>
                         {open.error ? <div className="field-err">{open.error}</div>
-                          : <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>At least 4 characters. The old password stops working at once. Tell {u.name} the new one yourself; it is not shown again.</div>}
+                          : <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>At least 4 characters. The old password stops working at once{(u.companies ?? 1) > 1 ? ', in every company' : ''}. Tell {u.name} the new one yourself; it is not shown again.</div>}
                       </td>
                     </tr>
                   ) : null,

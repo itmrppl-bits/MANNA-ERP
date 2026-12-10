@@ -25,12 +25,40 @@ In `backend/.env` set at least:
 
 - `JWT_SECRET` – a long random value. Changing it signs everyone out.
 - `SEED_PASSWORD` – the password every seeded user gets.
-- `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_GSTIN`, `COMPANY_STATE` – printed on invoices.
+- `COMPANY_CODE`, `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_GSTIN`, `COMPANY_STATE` – the first
+  company the seed makes. After that, change company details under Administration › Companies.
 - `DEMO_MODE=false` for real use (hides the demo hint on the sign-in screen).
 
 Sign in as `admin` with the `SEED_PASSWORD`. The seed also makes `anil`, `meera`, `ravi`
 (sales), `priya` (accounts), `deepa` (approver) and `biju` (shop floor), so you can see what
-each role may open. `npm run seed:reset` empties the database and seeds it again.
+each role may open. `npm run seed:reset` empties the main database and every company's database
+and seeds them again.
+
+## Companies
+
+One installation serves several companies of the group. Each company has **its own MongoDB
+database**, so its customers, items, stock, documents, numbers, journal, roles and audit trail
+never mix with another company's.
+
+- The main database (the one in `MONGODB_URI`, e.g. `manna_erp`) holds only the list of companies
+  and the people who may sign in. A company's data is in `<main>_<code>`, e.g. `manna_erp_manna`.
+- A person has **one user name and password** and a role and branch **per company**. Someone with
+  several companies picks one after signing in and can switch from **Company** in the top bar.
+  Someone with one company never sees the choice.
+- **Administration › Companies** (only for `admin`, the user marked `platformAdmin`) adds a
+  company, changes what is printed on its invoices, and switches a company off. A new company
+  starts with the standard roles, its branches with a main warehouse each, the chart of accounts,
+  posting periods for last and this fiscal year and the two retread services. Switching a company
+  off keeps its data.
+- **Users & Roles** works on the company you are in. Tick *Already has a sign-in* to give someone
+  from another company a role here; they keep their password.
+- The seed makes two companies: the first (from `COMPANY_*`) with sample documents in every
+  module, and *Hitech Pretreads* with its starting setup only. `admin`, `priya` and `deepa` work
+  in both.
+- Back up every database whose name starts with the main database's name.
+
+A database made before companies were added has to be rebuilt with `npm run seed:reset` (this
+deletes its data); the server says so when it starts.
 
 ### One server for real use
 
@@ -81,9 +109,10 @@ Rules the server keeps:
 backend/
   src/server.js, app.js      start-up, routes mounted under /api
   src/routes/                auth, master, docs (+ payments, approvals), inventory, finance,
-                             admin, reports, retread
+                             admin, reports, retread, companies
   src/services/              the rules: documents, payments, stock, journal, approvals, retread …
-  src/models/                Mongoose schemas
+  src/models/                Mongoose schemas; platform.js = main database (companies, users)
+  src/lib/tenant.js          picks the company's database for each request
   src/seed/                  data.js (masters) and run.js (posts sample documents through the services)
   test/smoke.mjs             calls every route group; --write runs full sales and retread flows
   test/peek.mjs              node test/peek.mjs GET /stock   → what one route answers
@@ -94,7 +123,7 @@ frontend/
   src/components/            layout, shared UI pieces, retreading pieces
   src/pages/                 one file per screen (DocList / DocForm / DocView serve all ten
                              sales and purchasing documents)
-  src/styles/theme.css       the design's stylesheet: green #1B9C05, Inter, cards, tables, tags
+  src/styles/theme.css       the design's stylesheet: orange #FC8C14, Inter, cards, tables, tags
 design/                      the design canvas, one .dc.html per screen
 scripts/dev.mjs              starts the API and the front end together
 ```

@@ -1,6 +1,9 @@
 /**
  * npm run seed          – fill an empty database with the starting data
- * npm run seed:reset    – empty the database named in MONGODB_URI first, then fill it
+ * npm run seed:reset    – empty the main database (MONGODB_URI) and every company's database first, then fill them
+ *
+ * Makes two companies, each in its own database: the first with sample documents in every module,
+ * the second with its starting setup only.
  *
  * Masters are inserted as they are. Everything that moves stock or money is posted through the same
  * services the screens use, so stock, partner balances and journal entries agree with the documents.
@@ -9,7 +12,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { config } from '../config.js';
 import {
-  Approval, AuditLog, Batch, Branch, BusinessPartner, Counter, CuringBatch, Document, GLAccount, InventoryDoc, Item, JobCard,
+  Approval, AuditLog, Company, Batch, Branch, BusinessPartner, Counter, CuringBatch, Document, GLAccount, InventoryDoc, Item, JobCard,
   JournalEntry, Payment, PostingPeriod, RetreadOrder, Role, StockMove, User, Warehouse,
 } from '../models/index.js';
 import { addDays, round2, today, ymd } from '../lib/util.js';
@@ -23,12 +26,13 @@ import { postJournal } from '../services/finance.js';
 import {
   addToBatch, advanceJobCard, collectOrder, createDelivery, finishBatch, invoiceDelivery, saveInspection, saveOrder, startBatch, updateDelivery,
 } from '../services/retread.js';
+import { buildCompanyIndexes, dropCompanyDatabase, runInCompany } from '../lib/tenant.js';
+import { createCompany, dbNameFor, fiscalPeriods } from '../services/companies.js';
 import * as data from './data.js';
 
 const reset = process.argv.includes('--reset');
 const T = today();
 const ago = (n) => addDays(T, -n);
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /* ------------------------------------------------------------------ masters */
 
@@ -36,8 +40,6 @@ async function insertMasters() {
   await Branch.insertMany(data.branches);
   await Warehouse.insertMany(data.warehouses);
   await Role.insertMany(data.roles);
-  const passwordHash = await bcrypt.hash(config.seedPassword, 10);
-  await User.insertMany(data.users.map((u) => ({ ...u, passwordHash })));
   await BusinessPartner.insertMany(data.partners);
   await Item.insertMany(data.items);
   await GLAccount.insertMany(data.glAccounts);
@@ -49,19 +51,7 @@ async function insertMasters() {
 
 /** Last and this fiscal year (April–March), one period a month. All unlocked while the seed posts. */
 async function insertPeriods() {
-  const fyStart = T.getUTCMonth() >= 3 ? T.getUTCFullYear() : T.getUTCFullYear() - 1;
-  const rows = [];
-  for (const y of [fyStart - 1, fyStart]) {
-    for (let i = 0; i < 12; i += 1) {
-      const from = new Date(Date.UTC(y, 3 + i, 1));
-      const to = new Date(Date.UTC(y, 4 + i, 0));
-      rows.push({
-        period: `${MONTHS[from.getUTCMonth()]} ${from.getUTCFullYear()}`, from, to, status: 'Unlocked',
-        fiscalYear: `FY ${y}-${String(y + 1).slice(2)}`,
-      });
-    }
-  }
-  await PostingPeriod.insertMany(rows);
+  await PostingPeriod.insertMany(fiscalPeriods(T));
 }
 
 /** Months long gone are closed, the last two are locked step by step, this month and later stay open. */
@@ -450,25 +440,15 @@ async function retreading() {
 
 /* --------------------------------------------------------------------- run */
 
-async function main() {
-  await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 8000 });
-  const dbName = mongoose.connection.name;
-  const hasData = (await User.estimatedDocumentCount()) > 0;
-  if (hasData && !reset) {
-    console.log(`Database "${dbName}" already has data. Nothing was changed.\nTo empty it and start again: npm run seed:reset`);
-    return;
-  }
-  if (reset) {
-    await Promise.all(Object.values(mongoose.models).map((m) => m.init().catch(() => {})));
-    console.log(`Emptying database "${dbName}" …`);
-    await mongoose.connection.dropDatabase();
-  }
-  for (const m of Object.values(mongoose.models)) await m.createIndexes();
-
-  console.log('Masters: branches, warehouses, roles, users, partners, items, accounts …');
+/** The first company: every module with sample documents, posted through the services. */
+async function fillFirstCompany(company) {
+  await buildCompanyIndexes();
+  console.log(`${company.name} (${company.dbName}): branches, warehouses, roles, partners, items, accounts …`);
   await insertMasters();
   await insertPeriods();
-  for (const u of await User.find({})) sessions[u.username] = await sessionOf(u);
+  for (const u of await User.find({ 'access.company': company.code })) {
+    sessions[u.username] = await sessionOf(u, u.access.find((a) => a.company === company.code), company);
+  }
 
   console.log('Documents: purchasing, sales, payments, stock, production …');
   plan();
@@ -488,8 +468,59 @@ async function main() {
   const [docs, jes, cards, pending] = await Promise.all([
     Document.countDocuments(), JournalEntry.countDocuments(), JobCard.countDocuments(), Approval.countDocuments({ status: 'pending' }),
   ]);
-  console.log(`Done. ${docs} documents, ${jes} journal entries, ${cards} job cards, ${pending} approvals waiting.`);
+  console.log(`  ${docs} documents, ${jes} journal entries, ${cards} job cards, ${pending} approvals waiting.`);
+}
+
+/** The second company starts empty: its own branches, chart and periods, plus two customers to try it with. */
+async function fillSecondCompany(company) {
+  await BusinessPartner.insertMany(data.secondCompany.partners);
+  await Counter.insertMany(Object.entries(data.secondCompany.counters).map(([_id, seq]) => ({ _id, seq })));
+  console.log(`${company.name} (${company.dbName}): starting setup only – ${data.secondCompany.branches.map((b) => b.name).join(', ')}.`);
+}
+
+async function main() {
+  await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 8000 });
+  const mainDb = mongoose.connection.name;
+  const hasData = (await User.estimatedDocumentCount()) > 0 || (await Company.estimatedDocumentCount()) > 0;
+  if (hasData && !reset) {
+    console.log(`Database "${mainDb}" already has data. Nothing was changed.\nTo empty it and start again: npm run seed:reset`);
+    return;
+  }
+  if (reset) {
+    // each company's own database first, then the main one (which may also hold data from before companies)
+    for (const c of await Company.find({}).lean()) {
+      console.log(`Emptying company database "${c.dbName}" …`);
+      await dropCompanyDatabase(c.dbName);
+    }
+    console.log(`Emptying main database "${mainDb}" …`);
+    await mongoose.connection.dropDatabase();
+  }
+  await Company.createIndexes();
+  await User.createIndexes();
+
+  // the first company, with the sample users working in it
+  const first = (await Company.create({ ...config.company, state: String(config.company.state || '').replace(/^d+s*[–-]s*/, ''), dbName: dbNameFor(config.company.code), active: true, createdBy: 'seed' })).toObject();
+  await dropCompanyDatabase(first.dbName);
+  const passwordHash = await bcrypt.hash(config.seedPassword, 10);
+  await User.insertMany(data.users.map(({ role, branch, active, ...u }) => ({
+    ...u, passwordHash, platformAdmin: u.username === 'admin',
+    access: [{ company: first.code, role, branch, active: active !== false }],
+  })));
+  await runInCompany(first, () => fillFirstCompany(first));
+
+  // the second company: added the way the Companies screen adds one
+  const two = data.secondCompany;
+  await dropCompanyDatabase(dbNameFor(two.code));
+  const admin = await User.findOne({ username: 'admin' });
+  const second = await createCompany({ code: two.code, name: two.name, state: two.state, branches: two.branches }, { id: String(admin._id), username: 'seed' });
+  for (const [username, role] of Object.entries(two.users)) {
+    await User.updateOne({ username, 'access.company': { $ne: second.code } }, { $push: { access: { company: second.code, role, branch: 'All branches', active: true } } });
+  }
+  await runInCompany(second, () => fillSecondCompany(second));
+
+  console.log('Done.');
   console.log(`Users: ${data.users.filter((u) => u.active !== false).map((u) => u.username).join(', ')} (password: the SEED_PASSWORD in backend/.env).`);
+  console.log(`In both companies: admin, ${Object.keys(two.users).filter((u) => u !== 'admin').join(', ')}.`);
 }
 
 main()

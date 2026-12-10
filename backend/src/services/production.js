@@ -1,4 +1,4 @@
-import { Bom, Item, ProductionOrder, Warehouse } from '../models/index.js';
+import { Bom, Document, Item, ProductionOrder, Warehouse } from '../models/index.js';
 import { bad, notFound, num, qtyText, round2, toDate, today } from '../lib/util.js';
 import { nextDocNum } from './numbering.js';
 import { audit } from './audit.js';
@@ -62,10 +62,19 @@ export async function createProductionOrder(input, req) {
   const dueDate = toDate(input.dueDate, 'Due date') || orderDate;
   if (dueDate < orderDate) throw bad('Due date cannot be before the order date', { field: 'dueDate' });
 
+  // the sales order it is made for must be a real, live one
+  let salesOrder;
+  if (input.salesOrder) {
+    salesOrder = num(input.salesOrder);
+    const so = await Document.findOne({ docType: 'salesOrder', docNum: salesOrder }).select('status').lean();
+    if (!so) throw bad(`Sales Order ${salesOrder} does not exist`, { field: 'salesOrder' });
+    if (so.status === 'draft' || so.status === 'cancelled') throw bad(`Sales Order ${salesOrder} is ${so.status === 'draft' ? 'still a draft' : 'cancelled'}`, { field: 'salesOrder' });
+  }
+
   const docNum = await nextDocNum('productionOrder', wh.branch);
   const order = await ProductionOrder.create({
     docNum, branch: wh.branch, itemCode: bom.itemCode, itemName: bom.itemName, uom: bom.uom, plannedQty, warehouse: wh.code,
-    orderDate, dueDate, salesOrder: input.salesOrder ? num(input.salesOrder) : undefined, remarks: input.remarks || undefined,
+    orderDate, dueDate, salesOrder, remarks: input.remarks || undefined,
     components: bom.lines.filter((l) => l.type === 'Item').map((l) => ({
       itemCode: l.itemCode, description: l.description, uom: l.uom,
       baseQty: round2(l.qty / (bom.quantity || 1)), plannedQty: round2(l.qty / (bom.quantity || 1) * plannedQty), issuedQty: 0,
@@ -73,7 +82,7 @@ export async function createProductionOrder(input, req) {
     })),
     createdBy: req.user.username,
   });
-  await audit(req, 'Add', label(docNum), `Planned ${qtyText(plannedQty)} ${bom.uom} of ${bom.itemName}.`, ref(docNum), wh.branch);
+  await audit(req, 'Add', label(docNum), `Planned ${qtyText(plannedQty)} ${bom.uom} of ${bom.itemName}${salesOrder ? ` for Sales Order ${salesOrder}` : ''}.`, ref(docNum), wh.branch);
   return order;
 }
 

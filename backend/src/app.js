@@ -14,6 +14,8 @@ import financeRoutes from './routes/finance.js';
 import adminRoutes from './routes/admin.js';
 import reportRoutes from './routes/reports.js';
 import retreadRoutes from './routes/retread.js';
+import companyRoutes from './routes/companies.js';
+import searchRoutes from './routes/search.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -28,12 +30,14 @@ export function createApp() {
 
   // everything below needs a signed-in user
   app.use('/api', requireAuth);
+  app.use('/api', companyRoutes);
   app.use('/api', masterRoutes);
   app.use('/api', docRoutes);
   app.use('/api', inventoryRoutes);
   app.use('/api', financeRoutes);
   app.use('/api', adminRoutes);
   app.use('/api', reportRoutes);
+  app.use('/api', searchRoutes);
   app.use('/api/retread', retreadRoutes);
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'No such API route')));
 

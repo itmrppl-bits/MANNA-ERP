@@ -27,7 +27,7 @@ async function call(method, path, body, { expect = 200, as } = {}) {
 const get = (path, opts) => call('GET', path, null, opts);
 const post = (path, body, opts) => call('POST', path, body || {}, opts);
 const put = (path, body, opts) => call('PUT', path, body || {}, opts);
-const login = async (username) => (await post('/auth/login', { username, password: config.seedPassword })).token;
+const login = async (username, company = config.company.code) => (await post('/auth/login', { username, password: config.seedPassword, company })).token;
 
 async function main() {
   await mongoose.connect(config.mongoUri);
@@ -179,6 +179,48 @@ async function main() {
     const sum2 = (gl2.accounts || gl2.rows || []).filter((a) => a.type === 'Active').reduce((t, a) => t + a.balance, 0);
     console.log(`     trial balance after the write flow adds to ${sum2.toFixed(2)}`);
     if (Math.abs(sum2) > 0.01) failed += 1;
+  }
+
+  /* ---- companies: each has its own database, and a sign-in opens only the companies it was given ---- */
+  const first = token;
+  const list = await get('/companies');
+  const other = (list.rows || []).find((c) => c.code !== config.company.code);
+  console.log(`     companies: ${(list.rows || []).map((c) => `${c.code} (${c.database}, ${c.users} users)`).join(', ')}`);
+  if (!other) { failed += 1; console.log('FAIL no second company in the seed'); } else {
+    const sw = await post('/auth/company', { company: other.code });
+    token = sw.token;
+    const me2 = await get('/auth/me');
+    const meta2 = await get('/auth/meta');
+    const so2 = await get('/docs/salesOrder');
+    const bp2 = await get('/business-partners');
+    const someOrder = (await get('/docs/salesOrder', { as: first })).rows?.[0]?.docNum;
+    await get(`/docs/salesOrder/${someOrder}`, { expect: 404 });
+    await get('/business-partners/C10021', { expect: 404 });
+    const same = me2.user?.company?.code === other.code && (so2.rows || []).length === 0 && !meta2.branches?.some((b) => b.name === 'Kerala');
+    if (!same) failed += 1;
+    console.log(`${same ? 'ok  ' : 'FAIL'} in ${me2.user?.company?.name}: branches ${meta2.branches?.map((b) => b.name)}, sales orders ${so2.rows?.length}, partners ${(bp2.rows || []).length}; order ${someOrder} of the first company is not here`);
+    // a partner added here does not appear in the first company
+    if (write) {
+      const made = await post('/business-partners', { type: 'customer', name: 'Smoke Fleet', branch: meta2.branches[0].name, state: meta2.branches[0].state }, { expect: 201 });
+      const code = made.partner?.code || made.code;
+      await get(`/business-partners/${code}`);
+      const there = await get(`/business-partners/${code}`, { as: first, expect: 404 });
+      // the new company's own chart and numbers carry a posting
+      const inv = (await post('/docs/arInvoice', { bpCode: code, lines: [{ itemCode: 'SRV-RT-COLD', qty: 2, price: 1500 }] }, { expect: 201 })).doc;
+      const glO = await get('/gl-accounts');
+      const sumO = (glO.accounts || glO.rows || []).filter((a) => a.type === 'Active').reduce((t, a) => t + a.balance, 0);
+      console.log(`     A/R invoice ${inv?.docNum} posted in ${other.code}, total ${inv?.total}; its trial balance adds to ${sumO.toFixed(2)}`);
+      if (Math.abs(sumO) > 0.01) failed += 1;
+      console.log(`     ${code} added in ${other.code}; in ${config.company.code} it answers "${there.error}"`);
+    }
+    // people of one company cannot enter or manage another
+    const anil = await login('anil');
+    await post('/auth/company', { company: other.code }, { as: anil, expect: 403 });
+    await get('/companies', { as: anil, expect: 403 });
+    const anilOther = await post('/auth/login', { username: 'anil', password: config.seedPassword, company: other.code });
+    if (anilOther.user?.company?.code !== config.company.code) { failed += 1; console.log('FAIL anil got into the second company'); }
+    await post('/companies', { code: other.code, name: 'Again', branches: [{ name: 'Main', state: 'Kerala' }] }, { expect: 400 });
+    token = first;
   }
 
   server.close();

@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError, query } from '../api';
 import { FootNote, GridField, LinesCard, SumLine, round2, stockIn, toNum, useStockItems, useWarehouses, whOptions } from '../components/inventory-live';
 import { Banner, EmptyState, ErrorBox, FieldGrid, Loading, PageHeader, Picker, TableBox, Tag, useToast } from '../components/ui';
-import { inr2, qty, todayYmd } from '../format';
+import { docView } from '../docs';
+import { fmtDate, inr2, qty, todayYmd, ymd } from '../format';
 import { useAction, useApi } from '../hooks';
 import { PATHS, productionOrder } from '../paths';
 import { useSession } from '../session';
@@ -11,7 +12,16 @@ import { useSession } from '../session';
 interface BomLine { type: string; itemCode: string; description: string; qty: number; uom: string; warehouse?: string }
 interface Bom { itemCode: string; itemName: string; quantity: number; uom: string; warehouse?: string; lines: BomLine[]; unitCost: number }
 
-const KNOWN_FIELDS = ['itemCode', 'plannedQty', 'warehouse', 'dueDate'];
+const KNOWN_FIELDS = ['itemCode', 'plannedQty', 'warehouse', 'dueDate', 'salesOrder'];
+
+/** The sales order a production order is made for, as the document API answers it. */
+interface SalesOrderInfo {
+  doc: {
+    docNum: number; bpCode: string; bpName: string; dueDate: string; status: string;
+    lines: { lineNum: number; itemCode: string; description: string; qty: number; uom: string }[];
+  };
+  production?: { docNum: number; itemCode: string; plannedQty: number; status: string }[];
+}
 
 /** Plan a production order: a product that has a Bill of Materials, how many, by when, into which warehouse. */
 export default function ProductionOrderNew() {
@@ -28,7 +38,10 @@ export default function ProductionOrderNew() {
   const [orderDate, setOrderDate] = useState(todayYmd());
   const [dueDate, setDueDate] = useState(todayYmd());
   const [warehouse, setWarehouse] = useState('');
-  const [salesOrder, setSalesOrder] = useState('');
+  /** ?salesOrder=… when opened from a sales order's "Production Order" button */
+  const forSO = (params.get('salesOrder') || '').replace(/\D/g, '');
+  const [salesOrder, setSalesOrder] = useState(forSO);
+  const so = useApi<SalesOrderInfo>(forSO && session.can('so', 'View') ? `/docs/salesOrder/${forSO}` : null);
   const [remarks, setRemarks] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -49,6 +62,33 @@ export default function ProductionOrderNew() {
     const ok = (code?: string) => !!code && allowed.some((w) => w.code === code);
     setWarehouse((cur) => (ok(bom.warehouse) ? bom.warehouse ?? '' : ok(cur) ? cur : ok(branchDefault) ? branchDefault ?? '' : ''));
   }, [bom, whs.data, allowed, branchDefault]);
+
+  /** each row of the sales order: how much is already planned in production orders, and what is left to make */
+  const soLines = useMemo(() => {
+    if (!so.data) return [];
+    const made = (so.data.production ?? []).filter((p) => p.status !== 'Cancelled');
+    return so.data.doc.lines.map((l) => {
+      const already = round2(made.filter((p) => p.itemCode === l.itemCode).reduce((t, p) => t + p.plannedQty, 0));
+      return { ...l, already, toMake: Math.max(0, round2(l.qty - already)), hasBom: !!boms.data?.rows.some((b) => b.itemCode === l.itemCode) };
+    });
+  }, [so.data, boms.data]);
+
+  const pickLine = (l: (typeof soLines)[number]) => {
+    setItemCode(l.itemCode);
+    setPlannedQty(String(l.toMake || l.qty));
+    // made in time for the sales order's delivery date, unless that has passed
+    const due = so.data ? ymd(so.data.doc.dueDate) : '';
+    if (due && due >= todayYmd()) setDueDate(due);
+  };
+  // one row left to make: pick it straight away
+  const autoPicked = useRef(false);
+  useEffect(() => {
+    if (autoPicked.current || !so.data || !boms.data || itemCode) return;
+    autoPicked.current = true;
+    const makeable = soLines.filter((l) => l.hasBom && l.toMake > 0);
+    if (makeable.length === 1) pickLine(makeable[0]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [so.data, boms.data, soLines, itemCode]);
 
   const itemMap = useMemo(() => new Map((items.data?.rows ?? []).map((i) => [i.code, i])), [items.data]);
   const planned = toNum(plannedQty);
@@ -77,7 +117,8 @@ export default function ProductionOrderNew() {
   const fieldError = (f: string) => (error?.details?.field === f ? error.message : undefined);
   const beside = !!error?.details?.field && KNOWN_FIELDS.includes(error.details.field);
   const crumbs = [{ label: 'Home', to: '/' }, { label: 'Production' }, { label: 'Production Orders', to: PATHS.ProductionOrders }, { label: 'Add' }];
-  const back = <Link className="btn2" to={PATHS.ProductionOrders}>Back to Production Orders</Link>;
+  const backTo = forSO ? docView('salesOrder', forSO) : PATHS.ProductionOrders;
+  const back = <Link className="btn2" to={backTo}>{forSO ? `Back to Sales Order ${forSO}` : 'Back to Production Orders'}</Link>;
 
   if (!session.can('prod', 'Add')) {
     return (
@@ -123,6 +164,38 @@ export default function ProductionOrderNew() {
 
       {error && !beside && <ErrorBox title="Could not add the Production Order." error={error} />}
 
+      {forSO && so.error && <ErrorBox title={`Could not read Sales Order ${forSO}.`} error={so.error} onRetry={so.reload} />}
+      {so.data && (
+        <LinesCard title={`For Sales Order ${so.data.doc.docNum}`}
+          note={<><Link to={docView('salesOrder', so.data.doc.docNum)}>{so.data.doc.bpName}</Link> · delivery {fmtDate(so.data.doc.dueDate)}{so.data.doc.status !== 'open' ? ` · ${so.data.doc.status}` : ''}</>}>
+          {so.data.doc.status !== 'open' && (
+            <div style={{ padding: '10px 20px', fontSize: 13, color: 'var(--danger-ink)', fontWeight: 600 }}>This sales order is {so.data.doc.status}. You can still plan production for it.</div>
+          )}
+          <TableBox>
+            <table>
+              <thead><tr><th scope="col">Item No.</th><th scope="col">Description</th><th scope="col" className="r">Ordered</th><th scope="col" className="r">Already planned</th><th scope="col" className="r">To make</th><th scope="col" /></tr></thead>
+              <tbody>
+                {soLines.map((l) => (
+                  <tr key={l.lineNum} style={itemCode === l.itemCode ? { background: 'var(--accent-soft)' } : undefined}>
+                    <td>{l.itemCode}</td>
+                    <td><b>{l.description}</b></td>
+                    <td className="r">{qty(l.qty)} {l.uom}</td>
+                    <td className="r">{l.already ? `${qty(l.already)} ${l.uom}` : '–'}</td>
+                    <td className="r">{l.toMake ? <b>{qty(l.toMake)} {l.uom}</b> : <span style={{ color: 'var(--muted)' }}>All planned</span>}</td>
+                    <td className="r">
+                      {!l.hasBom ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>No Bill of Materials – bought, not made</span>
+                        : itemCode === l.itemCode ? <Tag tone="green">Chosen</Tag>
+                          : <button type="button" className="btn2" style={{ height: 32 }} onClick={() => pickLine(l)}>Make this</button>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableBox>
+          {!soLines.some((l) => l.hasBom) && <FootNote>None of these items has a Bill of Materials, so none can be made here. Add a Bill of Materials under Production first.</FootNote>}
+        </LinesCard>
+      )}
+
       <section className="card" style={{ padding: '20px 24px', display: 'flex', flexWrap: 'wrap', gap: '20px 48px' }}>
         <FieldGrid style={{ alignItems: 'start' }}>
           <GridField label="Product" htmlFor="pp" error={productError} hint={bom ? bom.itemName : 'Only products with a Bill of Materials are listed'}>
@@ -149,8 +222,8 @@ export default function ProductionOrderNew() {
           <GridField label="Due Date" htmlFor="pd" error={fieldError('dueDate')} hint={dueDate ? undefined : 'Left empty, the order date is used.'}>
             <input id="pd" className="in" style={{ height: 36 }} type="date" value={dueDate} min={orderDate || undefined} aria-invalid={fieldError('dueDate') ? true : undefined} onChange={(e) => setDueDate(e.target.value)} />
           </GridField>
-          <GridField label="For Sales Order" htmlFor="ps" hint="Optional: the number of the sales order this is made for">
-            <input id="ps" className="in" style={{ height: 36, width: 180 }} inputMode="numeric" value={salesOrder} onChange={(e) => setSalesOrder(e.target.value.replace(/\D/g, ''))} />
+          <GridField label="For Sales Order" htmlFor="ps" error={fieldError('salesOrder')} hint="Optional: the number of the sales order this is made for">
+            <input id="ps" className="in" style={{ height: 36, width: 180 }} inputMode="numeric" value={salesOrder} aria-invalid={fieldError('salesOrder') ? true : undefined} onChange={(e) => setSalesOrder(e.target.value.replace(/\D/g, ''))} />
           </GridField>
         </FieldGrid>
       </section>
@@ -204,7 +277,7 @@ export default function ProductionOrderNew() {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', gap: 10 }}>
           <button type="button" className="btn" disabled={busy || !bom || !chosenWh} onClick={() => { void add(); }}>{busy ? 'Adding…' : 'Add'}</button>
-          <Link className="btn2" to={PATHS.ProductionOrders}>Cancel</Link>
+          <Link className="btn2" to={backTo}>Cancel</Link>
         </div>
         <div style={{ fontSize: 13, color: 'var(--muted)', alignSelf: 'center' }}>
           The order is added as Planned. Nothing is reserved or moved until you release it.

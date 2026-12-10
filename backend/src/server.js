@@ -1,15 +1,20 @@
 import mongoose from 'mongoose';
 import { config } from './config.js';
 import { createApp } from './app.js';
-import { User } from './models/index.js';
+import { Company, User } from './models/index.js';
 
 async function main() {
   mongoose.set('strictQuery', true);
   await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 8000 });
   console.log(`[db] connected to ${mongoose.connection.name}`);
 
+  const companies = await Company.countDocuments();
   if (!(await User.estimatedDocumentCount())) {
     console.warn('[db] no users yet – run "npm run seed" in backend/ to create the starting data and users.');
+  } else if (!companies) {
+    console.warn('[db] this database was made before companies were added. Run "npm run seed:reset" to rebuild it.');
+  } else {
+    console.log(`[db] ${companies} compan${companies === 1 ? 'y' : 'ies'}, each in its own database`);
   }
 
   const app = createApp();

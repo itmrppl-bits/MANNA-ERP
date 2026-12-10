@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
+import { tenantModel } from '../lib/tenant.js';
 
-const { Schema, model } = mongoose;
+const { Schema } = mongoose;
+const model = tenantModel;
 
 /**
  * Retreading: Order Form → Collection → Inspection (Job Card) → Buffing → Skiving → Cementing →

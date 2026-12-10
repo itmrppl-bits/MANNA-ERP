@@ -1,14 +1,52 @@
 import { Router } from 'express';
-import { Approval, BusinessPartner, Document, DOC_META, JournalEntry, Payment } from '../models/index.js';
+import { Approval, BusinessPartner, Document, DOC_META, JournalEntry, Payment, ProductionOrder, StockMove } from '../models/index.js';
 import { allowed, branchScope, can, ownBranchOnly } from '../middleware/auth.js';
 import { bad, escapeRe, forbidden, notFound, num, round2, toDate, today, wrap } from '../lib/util.js';
 import {
   cancelDocument, changeBlock, CLOSABLE, closeDocument, copyDraft, createDocument, decideApproval, docLabel,
   liveTargets, openAmount, openOrdersTotal, previewDocument, updateDocument,
 } from '../services/documents.js';
-import { cancelPayment, createPayment, openInvoices, paymentLabel } from '../services/payments.js';
+import { cancelPayment, createPayment, openInvoices, paymentLabel, refundCreditMemo } from '../services/payments.js';
 
 const router = Router();
+
+/** What each document does to stock (the same rules as postEffects in services/documents.js). */
+const STOCK_EFFECT = {
+  quotation: 'none', arDownPayment: 'none', salesOrder: 'committed', purchaseOrder: 'ordered',
+  delivery: 'out', arInvoice: 'out', return: 'in', arCreditMemo: 'in', goodsReceiptPO: 'in', apInvoice: 'in',
+};
+/** Rows copied from this base type moved their stock on the base document, not on this one. */
+const STOCK_MOVED_ON_BASE = { arInvoice: 'delivery', arCreditMemo: 'return', apInvoice: 'goodsReceiptPO' };
+
+/**
+ * The stock a document moved, for the Stock section of its screen: its own moves (and their reversal
+ * if it was cancelled), plus — for rows copied from a delivery, return or goods receipt — the moves
+ * made on that base document. "Stock after" is shown only to roles that may view Inventory.
+ */
+async function stockOfDocument(doc, user) {
+  const type = doc.docType;
+  const viaType = STOCK_MOVED_ON_BASE[type];
+  const viaLines = viaType ? doc.lines.filter((l) => l.baseType === viaType && l.baseDocNum) : [];
+  const [own, via] = await Promise.all([
+    StockMove.find({ 'ref.kind': 'doc', 'ref.type': type, 'ref.id': doc.docNum }).sort({ at: 1 }).lean(),
+    viaLines.length ? StockMove.find({
+      'ref.kind': 'doc', 'ref.type': viaType,
+      'ref.id': { $in: [...new Set(viaLines.map((l) => l.baseDocNum))] },
+      itemCode: { $in: [...new Set(viaLines.map((l) => l.itemCode))] },
+    }).sort({ at: 1 }).lean() : [],
+  ]);
+  const seeBalance = allowed(user, 'stock', 'View');
+  const shape = (m, onBase) => ({
+    at: m.at, postingDate: m.postingDate, itemCode: m.itemCode, itemName: m.itemName, warehouse: m.warehouse,
+    qtyIn: m.qtyIn, qtyOut: m.qtyOut, balance: seeBalance ? m.balance : null, doc: m.doc,
+    onBase: onBase ? { docType: m.ref.type, docNum: m.ref.id } : null,
+  });
+  return {
+    effect: STOCK_EFFECT[type],
+    moves: [...own.map((m) => shape(m, false)), ...via.map((m) => shape(m, true))].sort((a, b) => new Date(a.at) - new Date(b.at)),
+    copiedFrom: viaType ? [...new Set(viaLines.map((l) => l.baseDocNum))].map((n) => ({ docType: viaType, docNum: n, label: docLabel(viaType, n) })) : [],
+  };
+}
 
 // payments (/payments/:kind/:docNum) and marketing documents (/docs/:type/:docNum…)
 router.param('docNum', ownBranchOnly(async (req) => {
@@ -112,6 +150,12 @@ router.post('/payments/:kind/:docNum/cancel', payCan('Cancel'), wrap(async (req,
   res.json({ payment: await cancelPayment(req.params.kind, req.params.docNum, req) });
 }));
 
+/** Pay a customer back the credit left on an A/R credit memo: money goes out, so it needs Outgoing Payments › Add. */
+router.post('/credit-memos/:docNum/refund', wrap(async (req, res) => {
+  if (!allowed(req.user, 'vpay', 'Add')) throw forbidden(`Your role (${req.user.role}) may not pay money out. Ask an administrator for "Add" on Outgoing Payments.`);
+  res.status(201).json({ payment: await refundCreditMemo(req.params.docNum, req.body || {}, req) });
+}));
+
 /* -------------------------------------------------------------- documents */
 
 router.get('/docs/:type', docCan('View'), wrap(async (req, res) => {
@@ -166,13 +210,19 @@ router.get('/docs/:type/:docNum', docCan('View'), wrap(async (req, res) => {
   if (scope && doc.branch !== scope) throw forbidden(`${docLabel(type, doc.docNum)} belongs to the ${doc.branch} branch`);
 
   const now = today();
-  const [bp, targets, bases, payments, journal, approval] = await Promise.all([
+  const [bp, targets, bases, payments, journal, approval, stock, production] = await Promise.all([
     BusinessPartner.findOne({ code: doc.bpCode }).lean(),
     liveTargets(type, doc.docNum),
     doc.base.length ? Document.find({ $or: doc.base.map((b) => ({ docType: b.docType, docNum: b.docNum })) }).select('docType docNum postingDate total paidToDate status dueDate lines').lean() : [],
     Payment.find({ applied: { $elemMatch: { docType: type, docNum: doc.docNum } } }).select('kind docNum postingDate amount applied status').lean(),
     JournalEntry.find({ 'origin.kind': 'doc', 'origin.type': type, 'origin.id': doc.docNum }).select('number remarks').lean(),
     Approval.findOne({ docType: type, docNum: doc.docNum }).sort({ createdAt: -1 }).lean(),
+    stockOfDocument(doc, req.user),
+    // production orders made for a sales order (Production › View only)
+    type === 'salesOrder' && allowed(req.user, 'prod', 'View')
+      ? ProductionOrder.find({ salesOrder: doc.docNum }).sort({ docNum: 1 })
+        .select('docNum itemCode itemName uom plannedQty completedQty status dueDate').lean()
+      : [],
   ]);
   const related = [
     ...bases.map((d) => ({ relation: 'base', docType: d.docType, docNum: d.docNum, label: docLabel(d.docType, d.docNum), postingDate: d.postingDate, total: d.total, balanceDue: round2(d.total - d.paidToDate), status: d.status })),
@@ -189,7 +239,8 @@ router.get('/docs/:type/:docNum', docCan('View'), wrap(async (req, res) => {
       code: bp.code, name: bp.name, balance: round2(bp.balance), creditLimit: bp.creditLimit, gstin: bp.gstin, phone: bp.phone,
       billTo: bp.billTo, shipTo: bp.shipTo, state: bp.state, openOrders: meta.side === 'sales' ? await openOrdersTotal(bp.code) : 0,
     } : null,
-    related, journal: journal.map((j) => j.number),
+    related, journal: journal.map((j) => j.number), stock,
+    production: production.map((p) => ({ docNum: p.docNum, itemCode: p.itemCode, itemName: p.itemName, uom: p.uom, plannedQty: p.plannedQty, completedQty: p.completedQty, status: p.status, dueDate: p.dueDate })),
     openAmount: openAmount(doc), balanceDue: round2(doc.total - doc.paidToDate),
     block,
     approval: approval ? { status: approval.status, template: approval.template, why: approval.why, reason: approval.reason, remark: approval.remark, by: approval.by, decidedBy: approval.decidedBy, decidedAt: approval.decidedAt } : null,

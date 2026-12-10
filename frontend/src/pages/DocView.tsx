@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { Async, Banner, ConfirmBar, ErrorBox, FieldGrid, fieldLabel, PageHeader, StatusTag, TableBox, Tag, useToast } from '../components/ui';
 import { SumRow, TotalRow } from '../components/sales-core';
+import { parseAmount, type MoneyAccount } from '../components/banking-live';
+import CopyMenu from '../components/CopyMenu';
 import { docCopy, docDef, docList, docView, paymentView } from '../docs';
-import { fmtDate, fmtDateTime, inr, inr2, qty, ymd } from '../format';
+import { fmtDate, fmtDateTime, inr, inr2, qty, todayYmd, ymd } from '../format';
 import { useApi } from '../hooks';
-import { PATHS, businessPartner, journalEntry, rtInvoice } from '../paths';
+import { PATHS, businessPartner, journalEntry, productionOrder, rtInvoice } from '../paths';
 import { useSession } from '../session';
 
 interface DocLine {
@@ -27,13 +29,186 @@ interface DocResponse {
   meta: { label: string; side: string; dueLabel: string; copyTo: { type: string; label: string }[]; closable: boolean };
   k: string;
   partner: { code: string; name: string; balance: number; creditLimit: number; gstin?: string; phone?: string; billTo?: string; shipTo?: string; state?: string; openOrders: number } | null;
-  related: Related[]; journal: number[]; openAmount: number; balanceDue: number; block: string;
+  related: Related[]; journal: number[]; openAmount: number; balanceDue: number; block: string; stock: DocStock;
+  /** production orders made for this sales order */
+  production: ProductionRef[];
   approval: { status: string; template: string; why: string; reason?: string; remark?: string; by: string; decidedBy?: string; decidedAt?: string } | null;
   can: { update: boolean; cancel: boolean; close: boolean; copy: boolean };
+}
+export interface ProductionRef { docNum: number; itemCode: string; itemName: string; uom: string; plannedQty: number; completedQty: number; status: string; dueDate: string }
+const PRODUCTION_TONE: Record<string, 'amber' | 'blue' | 'green' | 'gray'> = { Planned: 'amber', Released: 'blue', Closed: 'green', Cancelled: 'gray' };
+
+interface StockMove {
+  at: string; postingDate: string; itemCode: string; itemName: string; warehouse: string; qtyIn: number; qtyOut: number;
+  balance: number | null; doc: string; onBase: { docType: string; docNum: number } | null;
+}
+/** What the document did to stock: moved it in or out, reserved it on an order, or nothing. */
+interface DocStock {
+  effect: 'in' | 'out' | 'committed' | 'ordered' | 'none';
+  moves: StockMove[];
+  /** base documents whose rows moved the stock instead of this one (return → credit memo, …) */
+  copiedFrom: { docType: string; docNum: number; label: string }[];
 }
 interface Edit { dueDate: string; bpRef: string; salesEmployee: string; remarks: string; shipTo: string; logistics: Logistics }
 
 const RELATION: Record<Related['relation'], string> = { base: 'Made from', target: 'Copied to', payment: 'Payment' };
+
+/**
+ * The Stock section: where the goods of this document went. Shows the stock moves it made and, for rows
+ * copied from a delivery, return or goods receipt, the move made on that document instead (so a credit
+ * memo copied from a return points at the return that brought the stock back).
+ */
+function StockSection({ d, label }: { d: DocResponse; label: string }) {
+  const { doc, stock } = d;
+  const uom = (code: string) => doc.lines.find((l) => l.itemCode === code)?.uom ?? '';
+  const ownMoves = stock.moves.filter((m) => !m.onBase);
+  const showBalance = stock.moves.some((m) => m.balance !== null);
+  const notes: ReactNode[] = [];
+
+  if (stock.effect === 'none') {
+    notes.push(`A ${label} does not move stock.`);
+  } else if (stock.effect === 'committed' || stock.effect === 'ordered') {
+    const word = stock.effect === 'committed' ? 'committed to this customer' : 'on order from this vendor';
+    const open = doc.lines.filter((l) => l.openQty > 0 && l.warehouse);
+    if (doc.status === 'draft') notes.push('Nothing is reserved until the draft is approved and added.');
+    else if (doc.status !== 'open' || !open.length) notes.push(`Nothing is ${word} any more.`);
+    else notes.push(<>Stock does not move yet: {open.map((l, i) => <span key={l.lineNum}>{i ? ', ' : ''}<b>{qty(l.openQty)} {l.uom}</b> of {l.itemCode} in {l.warehouse}</span>)} {open.length === 1 ? 'is' : 'are'} {word} until {stock.effect === 'committed' ? 'delivered' : 'received'}.</>);
+  } else {
+    const verb = stock.effect === 'in' ? 'came in' : 'left the warehouse';
+    for (const b of stock.copiedFrom) {
+      notes.push(<>Rows copied from <Link to={docView(b.docType, b.docNum)} style={{ fontWeight: 600 }}>{b.label}</Link>: the stock {verb} on that document, so this {label} does not move it again.</>);
+    }
+    if (doc.status === 'draft') notes.push('Stock moves when the draft is approved and added.');
+    else if (!stock.moves.length) notes.push('No stock moved: the items on this document are not kept in stock.');
+    else if (ownMoves.length && doc.status === 'cancelled') notes.push('The document was cancelled, so its stock moves were reversed.');
+  }
+
+  return (
+    <section className="card no-print" style={{ overflow: 'hidden' }}>
+      <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--line)', fontWeight: 700 }}>Stock</div>
+      {notes.length > 0 && (
+        <div style={{ padding: '12px 20px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, color: 'var(--text-2)', borderBottom: stock.moves.length ? '1px solid var(--line-soft)' : 0 }}>
+          {notes.map((n, i) => <div key={i}>{n}</div>)}
+        </div>
+      )}
+      {stock.moves.length > 0 && (
+        <TableBox>
+          <table style={{ fontSize: 13 }}>
+            <thead><tr><th>Date</th><th>Moved by</th><th>Item</th><th>Warehouse</th><th className="r">In</th><th className="r">Out</th>{showBalance && <th className="r">Stock after</th>}</tr></thead>
+            <tbody>
+              {stock.moves.map((m, i) => (
+                <tr key={i}>
+                  <td>{fmtDate(m.postingDate || m.at)}</td>
+                  <td>{m.onBase ? <Link to={docView(m.onBase.docType, m.onBase.docNum)} style={{ fontWeight: 600 }}>{m.doc}</Link> : <span style={{ fontWeight: 600 }}>{m.doc}</span>}</td>
+                  <td><span style={{ fontWeight: 600 }}>{m.itemCode}</span> <span style={{ color: 'var(--muted)' }}>{m.itemName}</span></td>
+                  <td>{m.warehouse}</td>
+                  <td className="r" style={{ color: m.qtyIn ? '#166534' : undefined, fontWeight: m.qtyIn ? 600 : undefined }}>{m.qtyIn ? `+ ${qty(m.qtyIn)} ${uom(m.itemCode)}` : ''}</td>
+                  <td className="r" style={{ color: m.qtyOut ? 'var(--danger-ink)' : undefined, fontWeight: m.qtyOut ? 600 : undefined }}>{m.qtyOut ? `− ${qty(m.qtyOut)} ${uom(m.itemCode)}` : ''}</td>
+                  {showBalance && <td className="r">{m.balance === null ? '–' : qty(m.balance)}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableBox>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Pay the customer back the credit left on an A/R credit memo (cash or bank transfer). The server adds
+ * an Outgoing Payment marked as a refund; the credit memo closes when no credit is left.
+ */
+function RefundForm({ d, onDone, onClose }: { d: DocResponse; onDone: (paymentNo: number) => void; onClose: () => void }) {
+  const accounts = useApi<{ rows: MoneyAccount[] }>('/lookup/money-accounts');
+  const [amount, setAmount] = useState(String(d.balanceDue));
+  const [means, setMeans] = useState<'cash' | 'bank'>('cash');
+  const [account, setAccount] = useState('');
+  const [reference, setReference] = useState('');
+  const [postingDate, setPostingDate] = useState(todayYmd());
+  const [remarks, setRemarks] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const list = (accounts.data?.rows ?? []).filter((a) => a.kind === means);
+  const accountValue = account && list.some((a) => a.code === account) ? account : list[0]?.code || '';
+  const n = parseAmount(amount);
+  const problem = n === null ? 'Type a number' : n <= 0 ? 'Type the amount to pay back' : n > d.balanceDue + 0.005 ? `More than the ${inr2(d.balanceDue)} credit left` : '';
+  const field = (f: string) => (error?.details?.field === f ? error.message : undefined);
+
+  async function submit() {
+    if (problem || (means === 'bank' && !reference.trim())) {
+      setError(new ApiError(400, problem || 'Type the bank reference / UTR of the transfer.', { field: problem ? 'amount' : 'reference' }));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.post<{ payment: { docNum: number } }>(`/credit-memos/${d.doc.docNum}/refund`, {
+        postingDate, cash: means === 'cash' ? n : 0, transfer: means === 'bank' ? n : 0,
+        cashAccount: means === 'cash' ? accountValue || undefined : undefined,
+        bankAccount: means === 'bank' ? accountValue || undefined : undefined,
+        reference: reference.trim() || undefined, remarks: remarks.trim() || undefined,
+      });
+      onDone(res.payment.docNum);
+    } catch (e) {
+      setError(e instanceof ApiError ? e : new ApiError(0, 'Something went wrong. Nothing was paid; try again.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card no-print" style={{ padding: '18px 24px', display: 'flex', flexDirection: 'column', gap: 14, borderColor: 'var(--accent-soft-edge)' }}>
+      <div>
+        <div style={{ fontWeight: 700, fontSize: 16 }}>Refund the credit to {d.doc.bpName}</div>
+        <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>
+          Records the money paid back as an Outgoing Payment. The customer's balance goes back up by the amount, and the credit memo closes when no credit is left.
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
+        <div style={{ flex: '1 1 150px' }}>
+          <label className="lbl" htmlFor="rf-amt">Amount</label>
+          <input id="rf-amt" className="in" inputMode="decimal" style={{ textAlign: 'right' }} value={amount} disabled={busy} aria-invalid={problem || field('amount') ? true : undefined}
+            onChange={(e) => setAmount(e.target.value)} />
+          <div style={{ fontSize: 12, color: problem ? '#b91c1c' : 'var(--muted)', marginTop: 4, fontWeight: problem ? 600 : 400 }}>{problem || `Credit left ${inr2(d.balanceDue)}`}</div>
+        </div>
+        <div style={{ flex: '1 1 150px' }}>
+          <span className="lbl">Paid by</span>
+          <div style={{ display: 'flex', gap: 14, height: 40, alignItems: 'center', fontSize: 14 }}>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="radio" name="rf-means" checked={means === 'cash'} disabled={busy} onChange={() => setMeans('cash')} /> Cash</label>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="radio" name="rf-means" checked={means === 'bank'} disabled={busy} onChange={() => setMeans('bank')} /> Bank transfer</label>
+          </div>
+        </div>
+        <div style={{ flex: '1 1 200px' }}>
+          <label className="lbl" htmlFor="rf-acc">{means === 'cash' ? 'Cash account' : 'Bank account'}</label>
+          <select id="rf-acc" className="in" value={accountValue} disabled={busy || list.length === 0} onChange={(e) => setAccount(e.target.value)}>
+            {list.length === 0 && <option value="">{accounts.loading ? 'Loading…' : 'The usual account'}</option>}
+            {list.map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
+          </select>
+        </div>
+        {means === 'bank' && (
+          <div style={{ flex: '1 1 160px' }}>
+            <label className="lbl" htmlFor="rf-ref">Reference / UTR</label>
+            <input id="rf-ref" className="in" value={reference} maxLength={60} disabled={busy} aria-invalid={field('reference') ? true : undefined} onChange={(e) => setReference(e.target.value)} />
+          </div>
+        )}
+        <div style={{ flex: '1 1 150px' }}>
+          <label className="lbl" htmlFor="rf-date">Posting Date</label>
+          <input id="rf-date" className="in" type="date" value={postingDate} disabled={busy} onChange={(e) => setPostingDate(e.target.value)} />
+        </div>
+      </div>
+      <div>
+        <label className="lbl" htmlFor="rf-rm">Remarks</label>
+        <input id="rf-rm" className="in" value={remarks} maxLength={300} disabled={busy} placeholder={`Refund of A/R Credit Memo ${d.doc.docNum}`} onChange={(e) => setRemarks(e.target.value)} />
+      </div>
+      {error && <ErrorBox title="Not refunded." error={error} />}
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+        <button type="button" className="btn2" disabled={busy} onClick={onClose}>Close</button>
+        <button type="button" className="btn" disabled={busy || !!problem} onClick={() => void submit()}>{busy ? 'Refunding…' : `Refund ${n && !problem ? inr2(n) : ''}`}</button>
+      </div>
+    </section>
+  );
+}
 
 /** One saved document, with what can still be done to it: update the header, copy to the next document, cancel, close. */
 export default function DocView({ type }: { type: string }) {
@@ -46,6 +221,7 @@ export default function DocView({ type }: { type: string }) {
   const [busy, setBusy] = useState(false);
   const [edit, setEdit] = useState<Edit | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  const [refunding, setRefunding] = useState(false);
   const isSales = def.side === 'sales';
   const partnerWord = isSales ? 'Customer' : 'Vendor';
 
@@ -91,8 +267,15 @@ export default function DocView({ type }: { type: string }) {
         const payKind = isSales ? 'incoming' : 'outgoing';
         const canPay = def.payable && doc.status === 'open' && d.balanceDue > 0 && type !== 'arCreditMemo' && session.can(isSales ? 'pay' : 'vpay', 'Add');
         const payTo = `${isSales ? PATHS.Payment : PATHS.OutgoingPayment}?bp=${encodeURIComponent(doc.bpCode)}&doc=${type}:${doc.docNum}`;
-        const copyTargets = d.can.copy && doc.status === 'open' ? d.meta.copyTo.filter((t) => session.can(docDef(t.type).screen, 'Add')) : [];
-        const showOpen = !def.payable && doc.status !== 'cancelled' && doc.status !== 'draft';
+        // an open credit memo is closed by using its credit against an invoice, or by paying it back
+        const creditLeft = type === 'arCreditMemo' && doc.status === 'open' && d.balanceDue > 0;
+        const canUseCredit = creditLeft && session.can('pay', 'Add');
+        const canRefund = creditLeft && session.can('vpay', 'Add');
+        const canProduce = type === 'salesOrder' && doc.status === 'open' && session.can('prod', 'Add');
+        // the server says when copying is allowed (a closed A/R Invoice can still become a credit memo)
+        const copyTargets = d.can.copy ? d.meta.copyTo.filter((t) => session.can(docDef(t.type).screen, 'Add')) : [];
+        // "Open Qty" is what can still be copied to the next document, so a document that copies to nothing (a credit memo) has none
+        const showOpen = !def.payable && d.meta.copyTo.length > 0 && doc.status !== 'cancelled' && doc.status !== 'draft';
         const fieldError = (f: string) => (error?.details?.field === f ? error.message : undefined);
         const retreadNo = doc.source === 'retread' ? doc.sourceRef?.invoiceNo : undefined;
         const startEdit = () => setEdit({ dueDate: ymd(doc.dueDate), bpRef: doc.bpRef || '', salesEmployee: doc.salesEmployee || '', remarks: doc.remarks || '', shipTo: doc.shipTo || '', logistics: { ...doc.logistics } });
@@ -116,12 +299,22 @@ export default function DocView({ type }: { type: string }) {
                   {d.can.close && d.meta.closable && doc.status === 'open' && <button type="button" className="btn2" onClick={() => setConfirm('close')}>Close</button>}
                   {d.can.cancel && <button type="button" className="btn2" style={{ color: 'var(--danger-ink)' }} onClick={() => setConfirm('cancel')}>Cancel document</button>}
                   {canPay && <Link className="btn" to={payTo}>{isSales ? 'Receive payment' : 'Pay vendor'}</Link>}
-                  {copyTargets.map((t, i) => <Link key={t.type} className={canPay || i > 0 ? 'btn2' : 'btn'} to={docCopy(t.type, type, doc.docNum)}>Copy to {t.label}</Link>)}
+                  {canUseCredit && <Link className="btn2" to={`${PATHS.Payment}?bp=${encodeURIComponent(doc.bpCode)}&doc=arCreditMemo:${doc.docNum}`}>Use against invoice</Link>}
+                  {canRefund && <button type="button" className="btn" disabled={refunding} onClick={() => setRefunding(true)}>Refund</button>}
+                  <CopyMenu targets={[
+                    ...copyTargets.map((t) => ({ label: `Copy to ${t.label}`, to: docCopy(t.type, type, doc.docNum) })),
+                    ...(canProduce ? [{ label: 'Copy to Production Order', to: `${PATHS.ProductionOrder}?salesOrder=${doc.docNum}`, note: 'Make the items that have a Bill of Materials' }] : []),
+                  ]} />
                 </>
               )}
             />
 
             {error && !error.details?.field && <ErrorBox error={error} />}
+
+            {refunding && canRefund && (
+              <RefundForm d={d} onClose={() => setRefunding(false)}
+                onDone={(n) => { setRefunding(false); toast.ok(`Refund added as Outgoing Payment ${n}.`); state.reload(); }} />
+            )}
 
             {confirm === 'cancel' && (
               <ConfirmBar danger busy={busy} title={`Cancel ${d.label}?`} yes="Yes, cancel it" no="Keep it" onYes={() => act('cancel', d.label)} onNo={() => setConfirm(null)}
@@ -214,6 +407,8 @@ export default function DocView({ type }: { type: string }) {
               </TableBox>
             </section>
 
+            <StockSection d={d} label={def.label} />
+
             {(def.logistics || edit) && (edit || lg.dispatchThrough || lg.destination || lg.vehicleNo || lg.eWayBill) && (
               <section className="card" style={{ padding: '18px 24px' }}>
                 <div style={{ fontWeight: 700, marginBottom: 12 }}>Logistics</div>
@@ -252,10 +447,21 @@ export default function DocView({ type }: { type: string }) {
                   </>
                 )}
                 {showOpen && doc.status === 'open' && <SumRow label={def.openLabel} value={<b>{inr(d.openAmount)}</b>} />}
+                {type === 'arCreditMemo' && doc.status !== 'draft' && doc.status !== 'cancelled' && (
+                  <>
+                    {doc.paidToDate > 0 && <SumRow label="Used / refunded" value={inr2(doc.paidToDate)} />}
+                    <SumRow label={def.openLabel} value={<b>{inr2(d.balanceDue)}</b>} />
+                    {doc.status === 'open' && (
+                      <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
+                        Open means credit is left on it. The customer's balance is already lower by it. It closes when the credit is used against an invoice (Use against invoice) or paid back (Refund).
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             </section>
 
-            {(d.related.length > 0 || d.journal.length > 0) && (
+            {(d.related.length > 0 || d.journal.length > 0 || (d.production?.length ?? 0) > 0) && (
               <section className="card no-print" style={{ overflow: 'hidden' }}>
                 <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--line)', fontWeight: 700 }}>Related documents</div>
                 <TableBox>
@@ -269,6 +475,18 @@ export default function DocView({ type }: { type: string }) {
                           <td>{fmtDate(r.postingDate)}</td>
                           <td className="r">{inr(r.total)}</td>
                           <td>{r.relation === 'payment' ? <Tag tone={r.status === 'cancelled' ? 'gray' : 'green'}>{r.status === 'cancelled' ? 'Cancelled' : 'Posted'}</Tag> : <StatusTag k={r.status} />}</td>
+                        </tr>
+                      ))}
+                      {(d.production ?? []).map((p) => (
+                        <tr key={`po:${p.docNum}`}>
+                          <td style={{ color: 'var(--label)' }}>Production</td>
+                          <td>
+                            <Link to={productionOrder(p.docNum)} style={{ fontWeight: 600 }}>Production Order {p.docNum}</Link>
+                            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{p.itemCode} · {p.itemName}</div>
+                          </td>
+                          <td>Due {fmtDate(p.dueDate)}</td>
+                          <td className="r">{qty(p.completedQty)} of {qty(p.plannedQty)} {p.uom} made</td>
+                          <td><Tag tone={PRODUCTION_TONE[p.status] ?? 'gray'}>{p.status}</Tag></td>
                         </tr>
                       ))}
                       {session.can('fin', 'View') && d.journal.map((num) => (

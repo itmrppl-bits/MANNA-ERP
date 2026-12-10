@@ -54,6 +54,7 @@ import Items from './pages/Items';
 import Reports from './pages/Reports';
 import Users from './pages/Users';
 import Audit from './pages/Audit';
+import Companies from './pages/Companies';
 
 /** Everything inside needs a signed-in user; others are sent to the sign-in screen and come back afterwards. */
 function RequireAuth() {
@@ -142,6 +143,7 @@ export default function App() {
 
         <Route path={PATHS.Users} element={<Users />} />
         <Route path={PATHS.Audit} element={<Audit />} />
+        <Route path={PATHS.Companies} element={<Companies />} />
 
         <Route path="*" element={<Navigate to={PATHS.Main} replace />} />
       </Route>

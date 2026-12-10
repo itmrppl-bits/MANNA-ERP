@@ -1,17 +1,8 @@
 import mongoose from 'mongoose';
+import { tenantModel } from '../lib/tenant.js';
 
-const { Schema, model } = mongoose;
-
-const userSchema = new Schema({
-  username: { type: String, required: true, unique: true, lowercase: true, trim: true },
-  name: { type: String, required: true },
-  passwordHash: { type: String, required: true, select: false },
-  role: { type: String, required: true },
-  /** 'All branches' or one branch name */
-  branch: { type: String, default: 'All branches' },
-  active: { type: Boolean, default: true },
-  lastSignIn: Date,
-}, { timestamps: true });
+const { Schema } = mongoose;
+const model = tenantModel;
 
 /** permissions: screen key → list of actions ticked. The Administrator role always has everything. */
 const roleSchema = new Schema({
@@ -51,7 +42,6 @@ const approvalSchema = new Schema({
   decidedAt: Date,
 }, { timestamps: true });
 
-export const User = model('User', userSchema);
 export const Role = model('Role', roleSchema);
 export const AuditLog = model('AuditLog', auditLogSchema);
 export const Approval = model('Approval', approvalSchema);

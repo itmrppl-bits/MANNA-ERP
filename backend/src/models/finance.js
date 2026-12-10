@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
+import { tenantModel } from '../lib/tenant.js';
 
-const { Schema, model } = mongoose;
+const { Schema } = mongoose;
+const model = tenantModel;
 
 /** level 0 = top title, 1 = sub-title, 2 = active (postable). balance is debit-positive. */
 const glAccountSchema = new Schema({
