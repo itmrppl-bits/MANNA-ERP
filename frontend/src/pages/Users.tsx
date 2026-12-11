@@ -183,11 +183,11 @@ function UsersTab({ users, roles, canManage, reload }: { users: UserRow[]; roles
                         <form onSubmit={(e) => { e.preventDefault(); if (open.value.length >= 4) void setPassword(row); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
                           <div>
                             <label className="lbl" htmlFor={`us-pw-${u.id}`}>New password for {u.name}</label>
-                            <input id={`us-pw-${u.id}`} className="in" type="password" autoComplete="new-password" style={{ height: 36, width: 240 }} value={open.value} maxLength={100} autoFocus
+                            <input id={`us-pw-${u.id}`} className="in" type="password" autoComplete="new-password" style={{ height: 32, width: 240 }} value={open.value} maxLength={100} autoFocus
                               aria-invalid={open.error ? true : undefined} onChange={(e) => setPass({ id: u.id, value: e.target.value, error: null })} />
                           </div>
-                          <button type="submit" className="btn" style={{ height: 36 }} disabled={busy || open.value.length < 4}>{busy ? 'Saving…' : 'Set password'}</button>
-                          <button type="button" className="btn2" style={{ height: 36 }} disabled={busy} onClick={() => setPass(null)}>Cancel</button>
+                          <button type="submit" className="btn" style={{ height: 32 }} disabled={busy || open.value.length < 4}>{busy ? 'Saving…' : 'Set password'}</button>
+                          <button type="button" className="btn2" style={{ height: 32 }} disabled={busy} onClick={() => setPass(null)}>Cancel</button>
                         </form>
                         {open.error ? <div className="field-err">{open.error}</div>
                           : <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>At least 4 characters. The old password stops working at once{(u.companies ?? 1) > 1 ? ', in every company' : ''}. Tell {u.name} the new one yourself; it is not shown again.</div>}
@@ -271,7 +271,7 @@ function RolesTab({ users, roles, canManage, reload }: { users: UserRow[]; roles
           return (
             <button key={r.name} type="button" onClick={() => { setError(null); setPicked(r.name); }} aria-current={on}
               style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, width: '100%', border: 0, borderBottom: '1px solid var(--line-soft)', padding: '14px 18px', font: 'inherit', fontSize: 14, cursor: 'pointer', textAlign: 'left',
-                ...(on ? { background: 'var(--accent-soft)', boxShadow: 'inset 4px 0 0 var(--accent)' } : { background: '#fff' }) }}>
+                ...(on ? { background: 'var(--accent-soft)', boxShadow: 'inset 0 0 0 1px var(--accent-soft-edge)' } : { background: '#fff' }) }}>
               <span style={{ fontWeight: 600 }}>{r.name}{isDirty(r) && <span style={{ fontWeight: 400, color: '#B45309' }}> · not saved</span>}</span>
               <span style={{ fontSize: 12, color: 'var(--label)', whiteSpace: 'nowrap' }}>{n} {n === 1 ? 'user' : 'users'}</span>
             </button>
@@ -280,9 +280,9 @@ function RolesTab({ users, roles, canManage, reload }: { users: UserRow[]; roles
         {canManage && (
           <form className="no-print" onSubmit={(e) => { e.preventDefault(); if (newRole.trim()) void addRole(); }} style={{ padding: '14px 18px' }}>
             <div style={{ display: 'flex', gap: 8 }}>
-              <input className="in" style={{ height: 36 }} placeholder="New role name" aria-label="New role name" value={newRole} maxLength={40} aria-invalid={roleError ? true : undefined}
+              <input className="in" style={{ height: 32 }} placeholder="New role name" aria-label="New role name" value={newRole} maxLength={40} aria-invalid={roleError ? true : undefined}
                 onChange={(e) => { setRoleError(null); setNewRole(e.target.value); }} />
-              <button type="submit" className="btn2" style={{ height: 36, whiteSpace: 'nowrap' }} disabled={adding || !newRole.trim()}>{adding ? 'Adding…' : 'Add role'}</button>
+              <button type="submit" className="btn2" style={{ height: 32, whiteSpace: 'nowrap' }} disabled={adding || !newRole.trim()}>{adding ? 'Adding…' : 'Add role'}</button>
             </div>
             {roleError && <div className="field-err">{roleError.message}</div>}
           </form>

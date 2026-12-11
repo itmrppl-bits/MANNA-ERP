@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { Approval, BusinessPartner, Document, DOC_META, JournalEntry, Payment, ProductionOrder, StockMove } from '../models/index.js';
+import { Approval, BusinessPartner, Document, DOC_META, Item, JournalEntry, Payment, ProductionOrder, StockMove } from '../models/index.js';
+import { GST_STATES } from '../services/companies.js';
 import { allowed, branchScope, can, ownBranchOnly } from '../middleware/auth.js';
 import { bad, escapeRe, forbidden, notFound, num, round2, toDate, today, wrap } from '../lib/util.js';
 import {
@@ -210,7 +211,7 @@ router.get('/docs/:type/:docNum', docCan('View'), wrap(async (req, res) => {
   if (scope && doc.branch !== scope) throw forbidden(`${docLabel(type, doc.docNum)} belongs to the ${doc.branch} branch`);
 
   const now = today();
-  const [bp, targets, bases, payments, journal, approval, stock, production] = await Promise.all([
+  const [bp, targets, bases, payments, journal, approval, stock, production, lineItems] = await Promise.all([
     BusinessPartner.findOne({ code: doc.bpCode }).lean(),
     liveTargets(type, doc.docNum),
     doc.base.length ? Document.find({ $or: doc.base.map((b) => ({ docType: b.docType, docNum: b.docNum })) }).select('docType docNum postingDate total paidToDate status dueDate lines').lean() : [],
@@ -223,6 +224,8 @@ router.get('/docs/:type/:docNum', docCan('View'), wrap(async (req, res) => {
       ? ProductionOrder.find({ salesOrder: doc.docNum }).sort({ docNum: 1 })
         .select('docNum itemCode itemName uom plannedQty completedQty status dueDate').lean()
       : [],
+    // the HSN code of each item, for the printed tax invoice
+    Item.find({ code: { $in: [...new Set(doc.lines.map((l) => l.itemCode))] } }).select('code hsn').lean(),
   ]);
   const related = [
     ...bases.map((d) => ({ relation: 'base', docType: d.docType, docNum: d.docNum, label: docLabel(d.docType, d.docNum), postingDate: d.postingDate, total: d.total, balanceDue: round2(d.total - d.paidToDate), status: d.status })),
@@ -237,8 +240,10 @@ router.get('/docs/:type/:docNum', docCan('View'), wrap(async (req, res) => {
     k: statusKey(doc, now),
     partner: bp ? {
       code: bp.code, name: bp.name, balance: round2(bp.balance), creditLimit: bp.creditLimit, gstin: bp.gstin, phone: bp.phone,
-      billTo: bp.billTo, shipTo: bp.shipTo, state: bp.state, openOrders: meta.side === 'sales' ? await openOrdersTotal(bp.code) : 0,
+      billTo: bp.billTo, shipTo: bp.shipTo, state: bp.state, stateCode: GST_STATES[bp.state] || '', pan: bp.pan,
+      openOrders: meta.side === 'sales' ? await openOrdersTotal(bp.code) : 0,
     } : null,
+    hsn: Object.fromEntries(lineItems.map((i) => [i.code, i.hsn || ''])),
     related, journal: journal.map((j) => j.number), stock,
     production: production.map((p) => ({ docNum: p.docNum, itemCode: p.itemCode, itemName: p.itemName, uom: p.uom, plannedQty: p.plannedQty, completedQty: p.completedQty, status: p.status, dueDate: p.dueDate })),
     openAmount: openAmount(doc), balanceDue: round2(doc.total - doc.paidToDate),

@@ -47,15 +47,27 @@ export const roles = [
   },
 ];
 
+/**
+ * "User": the everyday sign-in – sales, accounts and shop floor together, without approving and
+ * without administration. Placed right after Administrator.
+ */
+const union = (...sets) => {
+  const out = {};
+  for (const set of sets) for (const [key, actions] of Object.entries(set)) out[key] = [...new Set([...(out[key] || []), ...actions])];
+  return out;
+};
+roles.splice(1, 0, {
+  name: 'User',
+  permissions: union(...['Sales Executive', 'Accounts', 'Shop Floor'].map((n) => roles.find((r) => r.name === n).permissions)),
+});
+
+/**
+ * Two sign-ins only. The administrator adds everyone else, and every further company, from
+ * Administration › Users & Roles and Administration › Companies, and sets each user's access there.
+ */
 export const users = [
   { username: 'admin', name: 'Admin', role: 'Administrator', branch: 'All branches' },
-  { username: 'anil', name: 'Anil Kumar', role: 'Sales Executive', branch: 'Kerala' },
-  { username: 'meera', name: 'Meera Nair', role: 'Sales Executive', branch: 'Kerala' },
-  { username: 'ravi', name: 'Ravi Patel', role: 'Sales Executive', branch: 'Gujarat' },
-  { username: 'priya', name: 'Priya Menon', role: 'Accounts', branch: 'All branches' },
-  { username: 'suresh', name: 'Suresh Shah', role: 'Accounts', branch: 'Gujarat', active: false },
-  { username: 'deepa', name: 'Deepa Joseph', role: 'Approver', branch: 'All branches' },
-  { username: 'biju', name: 'Biju Thomas', role: 'Shop Floor', branch: 'Kerala' },
+  { username: 'user', name: 'User', role: 'User', branch: 'All branches' },
 ];
 
 const c = (code, name, branch, state, more = {}) => ({
@@ -232,20 +244,3 @@ export const batches = [
   { kind: 'batch', number: 'ADH-2512-07', itemCode: 'FG-ADH20', itemName: 'Tile Adhesive – 20 kg bag', warehouse: 'KL-MAIN', qty: 12, mfgAgo: 350, receivedAgo: 350, expiresIn: 15, status: 'Released' },
 ];
 
-/**
- * A second company, to show that each company has its own database, numbers, branches and users.
- * It gets the starting setup only. Replace the name and details with your own under Administration › Companies.
- */
-export const secondCompany = {
-  code: 'HITECH',
-  name: 'Hitech Pretreads',
-  state: 'Kerala',
-  branches: [{ name: 'Kottayam', state: 'Kerala' }, { name: 'Coimbatore', state: 'Tamil Nadu' }],
-  /** people of the first company who also work here, and as what */
-  users: { priya: 'Accounts', deepa: 'Approver' },
-  partners: [
-    c('C10001', 'Kottayam Transport Co-op', 'Kottayam', 'Kerala', { group: 'Fleet owners', phone: '94470 60001', billTo: 'KK Road, Kottayam 686001', shipTo: 'KK Road, Kottayam 686001' }),
-    c('C10002', 'Coimbatore Lorry Owners', 'Coimbatore', 'Tamil Nadu', { group: 'Fleet owners', phone: '98430 60002', billTo: 'Mettupalayam Road, Coimbatore 641043', shipTo: 'Mettupalayam Road, Coimbatore 641043' }),
-  ],
-  counters: { 'bp:C': 10002, 'bp:V': 30000, 'bp:L': 40000 },
-};

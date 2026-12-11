@@ -234,14 +234,14 @@ export default function InvDocForm({ type }: { type: string }) {
       <section className="card" style={{ padding: '20px 24px', display: 'flex', flexWrap: 'wrap', gap: '20px 48px' }}>
         <FieldGrid style={{ alignItems: 'start' }}>
           <GridField label={isTransfer ? 'From warehouse' : 'Warehouse'} htmlFor="wh" error={fieldError('warehouse')}>
-            <select id="wh" className="in" style={{ height: 36 }} value={warehouse} aria-invalid={fieldError('warehouse') ? true : undefined} onChange={(e) => { setWarehouse(e.target.value); setAsking(false); }}>
+            <select id="wh" className="in" style={{ height: 32 }} value={warehouse} aria-invalid={fieldError('warehouse') ? true : undefined} onChange={(e) => { setWarehouse(e.target.value); setAsking(false); }}>
               <option value="">Choose…</option>
               {whOptions(fromList)}
             </select>
           </GridField>
           {isTransfer && (
             <GridField label="To warehouse" htmlFor="twh" error={fieldError('toWarehouse')}>
-              <select id="twh" className="in" style={{ height: 36 }} value={toWarehouse} aria-invalid={fieldError('toWarehouse') ? true : undefined} onChange={(e) => { setToWarehouse(e.target.value); setAsking(false); }}>
+              <select id="twh" className="in" style={{ height: 32 }} value={toWarehouse} aria-invalid={fieldError('toWarehouse') ? true : undefined} onChange={(e) => { setToWarehouse(e.target.value); setAsking(false); }}>
                 <option value="">Choose…</option>
                 {whOptions(toList)}
               </select>
@@ -249,12 +249,12 @@ export default function InvDocForm({ type }: { type: string }) {
           )}
           {isIssue && (
             <GridField label="Reason" htmlFor="rs" error={fieldError('reason')} hint="Needed. Say why the stock is going out, for example “Damaged in handling”.">
-              <input id="rs" className="in" style={{ height: 36 }} value={reason} aria-invalid={fieldError('reason') ? true : undefined} onChange={(e) => setReason(e.target.value)} />
+              <input id="rs" className="in" style={{ height: 32 }} value={reason} aria-invalid={fieldError('reason') ? true : undefined} onChange={(e) => setReason(e.target.value)} />
             </GridField>
           )}
           {isCounting && (
             <GridField label="Counted by" htmlFor="cb">
-              <input id="cb" className="in" style={{ height: 36 }} value={countedBy} onChange={(e) => setCountedBy(e.target.value)} />
+              <input id="cb" className="in" style={{ height: 32 }} value={countedBy} onChange={(e) => setCountedBy(e.target.value)} />
             </GridField>
           )}
           <GridField label="Branch">
@@ -263,11 +263,11 @@ export default function InvDocForm({ type }: { type: string }) {
         </FieldGrid>
         <FieldGrid style={{ alignItems: 'start' }}>
           <GridField label={isCounting ? 'Count Date' : 'Posting Date'} htmlFor="pd" hint={postingDate ? undefined : 'Left empty, today is used.'}>
-            <input id="pd" className="in" style={{ height: 36 }} type="date" value={postingDate} onChange={(e) => setPostingDate(e.target.value)} />
+            <input id="pd" className="in" style={{ height: 32 }} type="date" value={postingDate} onChange={(e) => setPostingDate(e.target.value)} />
           </GridField>
           {!isCounting && (
             <GridField label="Reference" htmlFor="ref">
-              <input id="ref" className="in" style={{ height: 36 }} value={reference} placeholder={isTransfer ? 'For example a site or request number' : 'For example a slip or check number'} onChange={(e) => setReference(e.target.value)} />
+              <input id="ref" className="in" style={{ height: 32 }} value={reference} placeholder={isTransfer ? 'For example a site or request number' : 'For example a slip or check number'} onChange={(e) => setReference(e.target.value)} />
             </GridField>
           )}
           <GridField label="Added by">

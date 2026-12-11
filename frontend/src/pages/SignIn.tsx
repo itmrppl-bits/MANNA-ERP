@@ -64,8 +64,8 @@ export default function SignIn() {
         {choose ? (
           <div style={{ width: '100%', maxWidth: 400, display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div>
-              <h1 style={{ margin: 0, fontSize: 28, fontWeight: 700 }}>Choose a company</h1>
-              <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--label)' }}>You work in {choose.length} companies. You can switch later from the top bar.</p>
+              <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>Choose a company</h1>
+              <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--muted)' }}>You work in {choose.length} companies. You can switch later from the top bar.</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {choose.map((c, i) => (
@@ -81,15 +81,15 @@ export default function SignIn() {
         ) : (
         <form onSubmit={submit} noValidate style={{ width: '100%', maxWidth: 400, display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 11, background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700, fontSize: 22, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>M</div>
+            <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--ink)', color: '#fff', fontWeight: 700, fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>M</div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: 20 }}>Manna ERP</div>
+              <div style={{ fontWeight: 600, fontSize: 16 }}>Manna ERP</div>
               {config?.company && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{config.company}</div>}
             </div>
           </div>
           <div>
-            <h1 style={{ margin: '8px 0 0', fontSize: 28, fontWeight: 700 }}>Sign in</h1>
-            <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--label)' }}>Use the user name your administrator gave you.</p>
+            <h1 style={{ margin: '8px 0 0', fontSize: 22, fontWeight: 600 }}>Sign in to Manna ERP</h1>
+            <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--muted)' }}>Use the user name your administrator gave you.</p>
           </div>
           <div>
             <label className="lbl" htmlFor="u">User name</label>
@@ -104,20 +104,20 @@ export default function SignIn() {
               {error}
             </div>
           )}
-          <button type="submit" className="btn" disabled={busy || status === 'loading'} style={{ justifyContent: 'center', height: 44, fontSize: 15 }}>
+          <button type="submit" className="btn" disabled={busy || status === 'loading'} style={{ justifyContent: 'center', minHeight: 36 }}>
             {busy ? <><Spinner size={16} /> Signing in…</> : 'Sign in'}
           </button>
           {config?.demo && (
             <div style={{ fontSize: 13, color: 'var(--label)', background: 'var(--ground)', borderRadius: 8, padding: '10px 12px', lineHeight: 1.5 }}>
-              Demo data: sign in as <b>admin</b> with the password set as <code>SEED_PASSWORD</code> in <code>backend/.env</code>. Other users: anil, meera, ravi (sales), priya (accounts), deepa (approver), biju (shop floor). admin, priya and deepa work in both demo companies.
+              Demo data: sign in as <b>admin</b> or <b>user</b> with the password set as <code>SEED_PASSWORD</code> in <code>backend/.env</code>. admin adds more users and companies, and sets each user&apos;s access, under Administration.
             </div>
           )}
         </form>
         )}
       </main>
-      <aside style={{ flex: '1 1 420px', background: 'var(--accent)', color: 'var(--on-accent)', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 56, boxSizing: 'border-box', gap: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 40, lineHeight: 1.15, fontWeight: 700, maxWidth: 520 }}>Retreading, orders, invoices and payments for every company and branch in one place.</h2>
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 12, fontSize: 16, fontWeight: 500 }}>
+      <aside style={{ flex: '1 1 420px', background: 'var(--ground)', borderLeft: '1px solid var(--line)', color: 'var(--ink)', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 48, boxSizing: 'border-box', gap: 18 }}>
+        <h2 style={{ margin: 0, fontSize: 28, lineHeight: 1.25, fontWeight: 600, maxWidth: 440 }}>Retreading, orders, invoices and payments for every company and branch in one place.</h2>
+        <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, color: 'var(--text-2)', maxWidth: 440 }}>
           <li>Order Form → Collection → Job Card → Curing → Delivery → Invoice</li>
           <li>Sales Order → A/R Invoice → Incoming Payment</li>
           <li>Credit-limit and below-cost approvals</li>

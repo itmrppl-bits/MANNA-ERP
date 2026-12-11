@@ -24,7 +24,12 @@ export interface DocTypeMeta { label: string; side: 'sales' | 'purchase'; screen
 
 /** Lists the dropdowns are filled from. */
 export interface Meta {
-  company: { code: string; name: string; address: string; gstin: string; state: string };
+  company: {
+    code: string; name: string; address: string; gstin: string; state: string;
+    /** printed at the foot of invoices */
+    pan?: string; bank?: { name: string; branch: string; accountNo: string; ifsc: string };
+    jurisdiction?: string; declaration?: string; invoiceTerms?: string;
+  };
   branches: { code: string; name: string; state: string; stateCode: string; defaultWarehouse: string }[];
   warehouses: { code: string; name: string; branch: string }[];
   priceLists: string[];

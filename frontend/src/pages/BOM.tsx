@@ -340,12 +340,12 @@ function BomEditor({ start, taken, onSaved, onCancel }: { start: Draft; taken: s
           </GridField>
           <GridField label="Quantity" htmlFor="bqty" error={fieldError('quantity')} hint="The components below make this many">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <input id="bqty" className="in" style={{ height: 36, width: 120, textAlign: 'right' }} inputMode="decimal" value={quantity} aria-invalid={fieldError('quantity') ? true : undefined} onChange={(e) => setQuantity(e.target.value)} />
+              <input id="bqty" className="in" style={{ height: 32, width: 120, textAlign: 'right' }} inputMode="decimal" value={quantity} aria-invalid={fieldError('quantity') ? true : undefined} onChange={(e) => setQuantity(e.target.value)} />
               <span>{uom}</span>
             </div>
           </GridField>
           <GridField label="Warehouse" htmlFor="bwh" hint="Where the finished product is received, unless the production order says otherwise">
-            <select id="bwh" className="in" style={{ height: 36 }} value={warehouse} onChange={(e) => setWarehouse(e.target.value)}>
+            <select id="bwh" className="in" style={{ height: 32 }} value={warehouse} onChange={(e) => setWarehouse(e.target.value)}>
               <option value="">Chosen on the production order</option>
               {warehouse && !active.some((w) => w.code === warehouse) && <option value={warehouse}>{warehouse}</option>}
               {whOptions(active)}

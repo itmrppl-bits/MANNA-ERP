@@ -24,7 +24,7 @@ function inTab(r: InvoiceRow, id: TabId): boolean {
 
 const kpiCard = { flex: '1 1 200px', padding: '16px 20px' } as const;
 const kpiLabel = { fontSize: 13, color: 'var(--muted)', fontWeight: 500 } as const;
-const kpiValue = { fontSize: 24, fontWeight: 700, marginTop: 6 } as const;
+const kpiValue = { fontSize: 20, fontWeight: 600, marginTop: 6 } as const;
 
 export default function Invoices() {
   const [tab, setTab] = useState<TabId>('open');
@@ -44,7 +44,7 @@ export default function Invoices() {
       />
 
       {showNew && (
-        <section className="card" style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 14, borderColor: 'var(--accent-edge)' }}>
+        <section className="card" style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 14, borderColor: 'var(--line)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ margin: 0, fontSize: 16 }}>New A/R Invoice – Copy From Sales Order</h2>
             <button type="button" className="tb" aria-label="Close" onClick={() => setShowNew(false)}>✕</button>

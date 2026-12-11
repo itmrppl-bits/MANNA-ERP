@@ -5,40 +5,38 @@ import { Link } from 'react-router-dom';
 export type TagTone = 'amber' | 'violet' | 'blue' | 'green' | 'red' | 'gray' | 'orange';
 
 const TAG_TONES: Record<TagTone, CSSProperties> = {
-  amber: { background: '#FEF3C7', color: '#92400E' },
-  violet: { background: '#EDE9FE', color: '#5B21B6' },
-  blue: { background: '#DBEAFE', color: '#1E40AF' },
-  green: { background: '#DCFCE7', color: '#166534' },
-  red: { background: '#FEE2E2', color: '#991B1B' },
-  gray: { background: '#F1F5F9', color: '#475569' },
-  orange: { background: '#FFEDD5', color: '#7C2D12' },
+  amber: { background: '#FFF1E7', color: '#A3430A' },
+  violet: { background: '#EEEFFF', color: '#3A3FC2' },
+  blue: { background: '#E6F0FF', color: '#1E4FC2' },
+  green: { background: '#E4F5E9', color: '#166534' },
+  red: { background: '#FFF6F6', color: '#B91C1C' },
+  gray: { background: '#F3F3F3', color: '#525252' },
+  orange: { background: '#FFF1E7', color: '#A3430A' },
 };
 
 export function Tag({ tone, children, style }: { tone: TagTone; children: ReactNode; style?: CSSProperties }) {
   return <span className="tag" style={{ ...TAG_TONES[tone], ...style }}>{children}</span>;
 }
 
-/* ---------- page header: h1, breadcrumb, actions on the right ---------- */
+/* ---------- page header: h1 and its tag on the left, actions on the right. The breadcrumb is in the top bar. ---------- */
 export interface Crumb { label: string; to?: string }
 
 export function PageHeader({ title, tag, crumbs, actions }: { title: ReactNode; tag?: ReactNode; crumbs: Crumb[]; actions?: ReactNode }) {
   return (
-    <header className="no-print" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
-      <div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700 }}>{title}</h1>
-          {tag}
-        </div>
-        <div className="crumb">
-          {crumbs.map((c, i) => (
-            <span key={i}>
-              {i > 0 && ' / '}
-              {c.to ? <Link to={c.to}>{c.label}</Link> : c.label}
-            </span>
-          ))}
-        </div>
+    <header className="no-print page-head" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>{title}</h1>
+        {tag}
       </div>
-      {actions && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>{actions}</div>}
+      <nav aria-label="Breadcrumb" className="sr-only">
+        {crumbs.map((c, i) => (
+          <span key={i}>
+            {i > 0 && ' / '}
+            {c.to ? <Link to={c.to}>{c.label}</Link> : c.label}
+          </span>
+        ))}
+      </nav>
+      {actions && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{actions}</div>}
     </header>
   );
 }
@@ -48,13 +46,13 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: {
   tabs: [T, string][]; value: T; onChange: (v: T) => void; label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} style={{ display: 'flex', gap: 4, padding: '10px 14px 0', borderBottom: '1px solid var(--line)', overflowX: 'auto' }}>
+    <div role="tablist" aria-label={label} style={{ display: 'flex', gap: 20, padding: '0 16px', borderBottom: '1px solid var(--line)', overflowX: 'auto' }}>
       {tabs.map(([id, text]) => {
         const on = id === value;
         return (
           <button key={id} type="button" role="tab" aria-selected={on} onClick={() => onChange(id)}
-            style={{ height: 40, padding: '0 16px', border: 0, background: 'transparent', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
-              ...(on ? { color: 'var(--ink)', boxShadow: 'inset 0 -3px 0 var(--accent)' } : { color: 'var(--muted)' }) }}>
+            style={{ padding: '10px 0 8px', border: 0, background: 'transparent', font: 'inherit', fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap',
+              ...(on ? { color: 'var(--ink)', fontWeight: 600, boxShadow: 'inset 0 -2px 0 var(--ink)' } : { color: 'var(--muted)' }) }}>
             {text}
           </button>
         );
@@ -68,13 +66,13 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
   options: [T, string][]; value: T; onChange: (v: T) => void; label: string;
 }) {
   return (
-    <div role="group" aria-label={label} style={{ display: 'flex', gap: 4, background: '#fff', border: '1px solid var(--line)', borderRadius: 10, padding: 4, flexWrap: 'wrap' }}>
+    <div role="group" aria-label={label} style={{ display: 'flex', gap: 4, background: 'var(--field)', borderRadius: 8, padding: 3, flexWrap: 'wrap' }}>
       {options.map(([id, text]) => {
         const on = id === value;
         return (
           <button key={id} type="button" aria-pressed={on} onClick={() => onChange(id)}
-            style={{ height: 34, padding: '0 14px', border: 0, borderRadius: 7, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-              ...(on ? { background: 'var(--accent)', color: 'var(--on-accent)' } : { background: 'transparent', color: 'var(--text-2)' }) }}>
+            style={{ minHeight: 26, padding: '0 10px', border: 0, borderRadius: 6, font: 'inherit', fontSize: 12.5, cursor: 'pointer', color: 'var(--ink)',
+              ...(on ? { background: '#fff', fontWeight: 600, boxShadow: '0 1px 2px rgba(0,0,0,.08)' } : { background: 'transparent' }) }}>
             {text}
           </button>
         );
@@ -85,17 +83,17 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
 
 /* ---------- banners ---------- */
 const BANNERS = {
-  warn: { background: '#FEF9C3', border: '1px solid #FDE047', color: '#713F12' },
-  error: { background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B' },
-  info: { background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1E3A8A' },
-  success: { background: 'var(--accent-soft)', border: '1px solid var(--accent-soft-edge)', color: '#14532D' },
-  note: { background: 'var(--line-soft)', border: '1px solid var(--line-soft)', color: 'var(--text-2)' },
+  warn: { background: '#FFF1E7', border: '1px solid #FFE0C7', color: '#7A3407' },
+  error: { background: '#FFF6F6', border: '1px solid #F5D0D0', color: '#B91C1C' },
+  info: { background: '#fff', border: '1px solid var(--line)', color: 'var(--ink)' },
+  success: { background: '#E4F5E9', border: '1px solid #C6E9D1', color: '#166534' },
+  note: { background: 'var(--field)', border: '1px solid var(--field)', color: 'var(--text-2)' },
 } as const;
 
 export function Banner({ tone, children, action, role }: { tone: keyof typeof BANNERS; children: ReactNode; action?: ReactNode; role?: 'status' | 'alert' }) {
   return (
     <div role={role ?? (tone === 'error' ? 'alert' : 'status')}
-      style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', borderRadius: 10, padding: '14px 18px', fontSize: 14, lineHeight: 1.5, ...BANNERS[tone] }}>
+      style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', borderRadius: 10, padding: '12px 16px', fontSize: 13.5, lineHeight: 1.5, ...BANNERS[tone] }}>
       <div style={{ flex: '1 1 400px' }}>{children}</div>
       {action}
     </div>
@@ -105,13 +103,13 @@ export function Banner({ tone, children, action, role }: { tone: keyof typeof BA
 /* ---------- label/value grid used at the top of documents ---------- */
 export function FieldGrid({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   return (
-    <div style={{ flex: '1 1 380px', display: 'grid', gridTemplateColumns: '150px minmax(0,1fr)', gap: '10px 14px', alignItems: 'center', fontSize: 14, ...style }}>
+    <div style={{ flex: '1 1 380px', display: 'grid', gridTemplateColumns: '150px minmax(0,1fr)', gap: '10px 14px', alignItems: 'center', fontSize: 13, ...style }}>
       {children}
     </div>
   );
 }
 
-export const fieldLabel: CSSProperties = { color: 'var(--label)', fontWeight: 600 };
+export const fieldLabel: CSSProperties = { color: 'var(--label)', fontSize: 12 };
 
 /* ---------- scrolling table box ---------- */
 export function TableBox({ children }: { children: ReactNode }) {
@@ -122,12 +120,12 @@ export function TableBox({ children }: { children: ReactNode }) {
 export function Kpi({ label, value, note, noteColor, to }: { label: string; value: string; note?: string; noteColor?: string; to?: string }) {
   const body = (
     <>
-      <div style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 500 }}>{label}</div>
-      <div style={{ fontSize: 26, fontWeight: 700, marginTop: 6 }}>{value}</div>
-      {note && <div style={{ fontSize: 13, color: noteColor ?? 'var(--label)', marginTop: 4, fontWeight: noteColor ? 600 : 400 }}>{note}</div>}
+      <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 500 }}>{label}</div>
+      <div style={{ fontSize: 20, fontWeight: 600, marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
+      {note && <div style={{ fontSize: 12, color: noteColor ?? 'var(--muted)', marginTop: 4 }}>{note}</div>}
     </>
   );
-  const style: CSSProperties = { flex: '1 1 220px', padding: '18px 20px', textDecoration: 'none', color: 'var(--ink)' };
+  const style: CSSProperties = { flex: '1 1 200px', padding: '14px 16px', textDecoration: 'none', color: 'var(--ink)' };
   return to ? <Link to={to} className="card" style={style}>{body}</Link> : <div className="card" style={style}>{body}</div>;
 }
 
@@ -162,10 +160,10 @@ export function Loading({ label = 'Loading…', rows = 3, bare }: { label?: stri
 export function EmptyState({ title, text, action }: { title: string; text?: ReactNode; action?: ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 10, padding: '36px 16px' }}>
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#A3A3A3" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" />
       </svg>
-      <div style={{ fontSize: 16, fontWeight: 700 }}>{title}</div>
+      <div style={{ fontSize: 15, fontWeight: 600 }}>{title}</div>
       {text && <div style={{ fontSize: 14, color: 'var(--label)', maxWidth: 420 }}>{text}</div>}
       {action}
     </div>
@@ -175,9 +173,9 @@ export function EmptyState({ title, text, action }: { title: string; text?: Reac
 export function ErrorBox({ error, onRetry, title }: { error: { message: string } | string; onRetry?: () => void; title?: string }) {
   const message = typeof error === 'string' ? error : error.message;
   return (
-    <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '14px 16px', fontSize: 14, color: 'var(--danger-ink)', lineHeight: 1.5 }}>
+    <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', background: '#FFF6F6', border: '1px solid #F5D0D0', borderRadius: 10, padding: '14px 16px', fontSize: 14, color: 'var(--danger-ink)', lineHeight: 1.5 }}>
       <div style={{ flex: '1 1 320px' }}>{title && <b>{title} </b>}{message}</div>
-      {onRetry && <button type="button" className="btn2" style={{ height: 36 }} onClick={onRetry}>Try again</button>}
+      {onRetry && <button type="button" className="btn2" style={{ height: 32 }} onClick={onRetry}>Try again</button>}
     </div>
   );
 }
@@ -186,12 +184,12 @@ export function NoAccess({ what, role }: { what: string; role: string }) {
   return (
     <section className="card" style={{ padding: 28, display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center' }} aria-label="No access">
       <div style={{ width: 56, height: 56, borderRadius: 14, background: 'var(--line-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#525252" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
         </svg>
       </div>
       <div style={{ flex: '1 1 400px' }}>
-        <div style={{ fontSize: 18, fontWeight: 700 }}>You don't have access to {what}</div>
+        <div style={{ fontSize: 16, fontWeight: 600 }}>You don't have access to {what}</div>
         <div style={{ fontSize: 14, color: 'var(--label)', marginTop: 4 }}>Your role ({role}) cannot open this page, even by typing its address. Ask an administrator if you need it.</div>
       </div>
       <Link className="btn" to="/">Go to Dashboard</Link>
@@ -237,11 +235,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="toasts" aria-live="polite">
         {items.map((t) => (t.kind === 'ok' ? (
           <div key={t.id} role="status" style={{ display: 'flex', gap: 12, alignItems: 'center', background: 'var(--ink)', color: '#fff', borderRadius: 10, padding: '12px 16px', fontSize: 14, boxShadow: '0 6px 18px rgba(15,23,42,.18)' }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--accent)', color: 'var(--on-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13, flex: 'none' }}>✓</span>
+            <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#166534', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13, flex: 'none' }}>✓</span>
             <span>{t.text}</span>
           </div>
         ) : (
-          <div key={t.id} role="alert" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: '#fff', border: '1px solid #FCA5A5', color: '#7F1D1D', borderRadius: 10, padding: '12px 16px', fontSize: 14, boxShadow: '0 6px 18px rgba(15,23,42,.10)' }}>
+          <div key={t.id} role="alert" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', background: '#fff', border: '1px solid #F5D0D0', color: '#B91C1C', borderRadius: 10, padding: '12px 16px', fontSize: 14, boxShadow: '0 6px 18px rgba(15,23,42,.10)' }}>
             <span style={{ flex: 1, lineHeight: 1.5 }}>{t.text}</span>
             <button type="button" className="tb" aria-label="Close message" style={{ width: 32, height: 32 }} onClick={() => close(t.id)}>✕</button>
           </div>
@@ -257,19 +255,19 @@ export function useToast(): ToastApi {
   return t;
 }
 
-/* ---------- status pills with counts (Open 12 · Closed 40 …) ---------- */
+/* ---------- status tabs with counts (Open (12) · Closed …), underlined ---------- */
 export function StatusTabs<T extends string>({ tabs, value, onChange, label = 'Status' }: {
   tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void; label?: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+    <div role="tablist" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
       {tabs.map((t) => {
         const on = value === t.id;
         return (
           <button key={t.id} type="button" role="tab" aria-selected={on} onClick={() => onChange(t.id)}
-            style={{ height: 36, padding: '0 14px', borderRadius: 8, border: 0, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer',
-              ...(on ? { background: 'var(--accent)', color: 'var(--on-accent)' } : { background: 'var(--line-soft)', color: 'var(--text-2)' }) }}>
-            {t.label}{t.count !== undefined && <> <span style={{ opacity: 0.8, fontWeight: 500 }}>{t.count}</span></>}
+            style={{ padding: '10px 0 8px', border: 0, background: 'transparent', font: 'inherit', fontSize: 13, cursor: 'pointer',
+              ...(on ? { color: 'var(--ink)', fontWeight: 600, borderBottom: '2px solid var(--ink)' } : { color: 'var(--muted)', borderBottom: '2px solid transparent' }) }}>
+            {t.label}{t.count !== undefined && <> ({t.count})</>}
           </button>
         );
       })}
@@ -285,15 +283,15 @@ export function Pager({ page, limit, total, onPage, onLimit }: { page: number; l
     <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 20px', fontSize: 13, color: 'var(--label)' }}>
       {onLimit ? (
         <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Rows per page
-          <select className="in" style={{ width: 80, height: 34 }} value={limit} onChange={(e) => onLimit(Number(e.target.value))}>
+          <select className="in" style={{ width: 80 }} value={limit} onChange={(e) => onLimit(Number(e.target.value))}>
             <option value={20}>20</option><option value={50}>50</option><option value={100}>100</option>
           </select>
         </label>
       ) : <span />}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span>{total === 0 ? 'Nothing to show' : `${first}–${last} of ${total}`}</span>
-        <button className="btn2" type="button" style={{ height: 34 }} aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)}>‹</button>
-        <button className="btn2" type="button" style={{ height: 34 }} aria-label="Next page" disabled={last >= total} onClick={() => onPage(page + 1)}>›</button>
+        <button className="btn2" type="button"  aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)}>‹</button>
+        <button className="btn2" type="button"  aria-label="Next page" disabled={last >= total} onClick={() => onPage(page + 1)}>›</button>
       </div>
     </div>
   );
@@ -304,8 +302,8 @@ export function ConfirmBar({ title, text, yes, no = 'Keep it', busy, onYes, onNo
   title: string; text?: ReactNode; yes: string; no?: string; busy?: boolean; onYes: () => void; onNo: () => void; danger?: boolean; children?: ReactNode;
 }) {
   return (
-    <div role="alertdialog" aria-label={title} className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 10, padding: '14px 18px' }}>
-      <div style={{ fontSize: 14, color: '#7C2D12', flex: '1 1 360px' }}><b>{title}</b> {text}{children}</div>
+    <div role="alertdialog" aria-label={title} className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', background: '#FFF1E7', border: '1px solid #FFE0C7', borderRadius: 10, padding: '12px 16px' }}>
+      <div style={{ fontSize: 13.5, color: '#7A3407', flex: '1 1 360px' }}><b>{title}</b> {text}{children}</div>
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" className="btn" disabled={busy} onClick={onYes} style={danger ? { background: 'var(--danger)', color: '#fff' } : undefined}>{busy ? 'Working…' : yes}</button>
         <button type="button" className="btn2" disabled={busy} onClick={onNo}>{no}</button>

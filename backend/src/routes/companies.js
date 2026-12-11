@@ -3,12 +3,12 @@ import { Company, User } from '../models/index.js';
 import { platformOnly } from '../middleware/auth.js';
 import { bad, notFound, wrap } from '../lib/util.js';
 import { audit } from '../services/audit.js';
-import { GST_STATES, createCompany } from '../services/companies.js';
+import { GST_STATES, createCompany, printDetails } from '../services/companies.js';
 
 const router = Router();
 
 const row = (c, users) => ({
-  code: c.code, name: c.name, address: c.address || '', gstin: c.gstin || '', state: c.state || '', active: c.active,
+  code: c.code, name: c.name, address: c.address || '', gstin: c.gstin || '', state: c.state || '', active: c.active, ...printDetails(c),
   database: c.dbName, users, createdAt: c.createdAt, createdBy: c.createdBy,
 });
 
@@ -48,6 +48,26 @@ router.put('/companies/:code', platformOnly, wrap(async (req, res) => {
   if (b.state !== undefined && b.state !== (company.state || '')) {
     if (b.state && !GST_STATES[b.state]) throw bad('Choose the state', { field: 'state' });
     company.state = b.state; changes.push('State changed.');
+  }
+  // the invoice footer
+  if (b.pan !== undefined && String(b.pan).trim().toUpperCase() !== (company.pan || '')) {
+    const pan = String(b.pan).trim().toUpperCase();
+    if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) throw bad('A PAN has 10 characters: five letters, four digits, one letter', { field: 'pan' });
+    company.pan = pan; changes.push('PAN changed.');
+  }
+  if (b.bank !== undefined) {
+    const bank = { name: '', branch: '', accountNo: '', ifsc: '', ...Object.fromEntries(Object.entries(b.bank || {}).map(([k, v]) => [k, String(v ?? '').trim()])) };
+    bank.ifsc = bank.ifsc.toUpperCase();
+    if (bank.ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bank.ifsc)) throw bad('An IFSC has 11 characters, like CNRB0014301', { field: 'ifsc' });
+    const was = company.bank || {};
+    if (['name', 'branch', 'accountNo', 'ifsc'].some((k) => (was[k] || '') !== bank[k])) {
+      company.bank = { name: bank.name, branch: bank.branch, accountNo: bank.accountNo, ifsc: bank.ifsc }; changes.push('Bank details changed.');
+    }
+  }
+  for (const [key, label] of [['jurisdiction', 'Jurisdiction'], ['declaration', 'Declaration'], ['invoiceTerms', 'Invoice terms']]) {
+    if (b[key] !== undefined && String(b[key]).trim().slice(0, 500) !== (company[key] || '')) {
+      company[key] = String(b[key]).trim().slice(0, 500); changes.push(`${label} changed.`);
+    }
   }
   if (b.active !== undefined && !!b.active !== company.active) {
     if (!b.active && company.code === req.company.code) throw bad('You are signed in to this company. Switch to another company first, then switch this one off.');

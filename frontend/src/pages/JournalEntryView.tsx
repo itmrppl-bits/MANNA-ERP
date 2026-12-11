@@ -106,7 +106,7 @@ export default function JournalEntryView() {
 
       <section className="card" style={{ padding: '20px 24px', fontSize: 14 }}>
         {balanced ? (
-          <div role="status" style={{ background: 'var(--accent-soft)', color: '#14532D', borderRadius: 8, padding: '10px 12px', fontWeight: 600, display: 'inline-block' }}>
+          <div role="status" style={{ background: '#E4F5E9', color: '#166534', borderRadius: 8, padding: '10px 12px', fontWeight: 600, display: 'inline-block' }}>
             Balanced: debit {inr(debit, 2)} = credit {inr(credit, 2)}
           </div>
         ) : (

@@ -195,10 +195,10 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
                     <td>{i + 1}</td>
                     {editable ? (
                       <>
-                        <td><input className="in" style={{ height: 36, width: 150, fontWeight: 600 }} list="rt-sizes" placeholder="e.g. 10.00-20" aria-label={`Tyre ${i + 1} size`} value={l.size} onChange={(e) => setLine(l.key, { size: e.target.value })} /></td>
-                        <td><input className="in" style={{ height: 36, width: 130 }} aria-label={`Tyre ${i + 1} brand`} value={l.brand} onChange={(e) => setLine(l.key, { brand: e.target.value })} /></td>
-                        <td><input className="in" style={{ height: 36, width: 170, ...mono }} placeholder="Or type at collection" aria-label={`Tyre ${i + 1} serial number`} value={l.serial} onChange={(e) => setLine(l.key, { serial: e.target.value })} /></td>
-                        <td><input className="in" style={{ height: 36, width: 160 }} list="rt-patterns" aria-label={`Tyre ${i + 1} tread pattern`} value={l.pattern} onChange={(e) => setLine(l.key, { pattern: e.target.value })} /></td>
+                        <td><input className="in" style={{ height: 32, width: 150, fontWeight: 600 }} list="rt-sizes" placeholder="e.g. 10.00-20" aria-label={`Tyre ${i + 1} size`} value={l.size} onChange={(e) => setLine(l.key, { size: e.target.value })} /></td>
+                        <td><input className="in" style={{ height: 32, width: 130 }} aria-label={`Tyre ${i + 1} brand`} value={l.brand} onChange={(e) => setLine(l.key, { brand: e.target.value })} /></td>
+                        <td><input className="in" style={{ height: 32, width: 170, ...mono }} placeholder="Or type at collection" aria-label={`Tyre ${i + 1} serial number`} value={l.serial} onChange={(e) => setLine(l.key, { serial: e.target.value })} /></td>
+                        <td><input className="in" style={{ height: 32, width: 160 }} list="rt-patterns" aria-label={`Tyre ${i + 1} tread pattern`} value={l.pattern} onChange={(e) => setLine(l.key, { pattern: e.target.value })} /></td>
                       </>
                     ) : (
                       <>

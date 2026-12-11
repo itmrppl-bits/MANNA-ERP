@@ -43,7 +43,7 @@ export default function OutgoingPayment() {
       <DocFooter left="TDS 194Q is not deducted on this demo.">
         <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--label)' }}>Applied</span><b>{d.applied}</b></div>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--label)' }}>Paid (bank transfer)</span><b>{d.paid}</b></div>
-        <div role="status" style={{ background: 'var(--accent-soft)', color: '#14532D', borderRadius: 8, padding: '10px 12px', fontWeight: 600, fontSize: 13 }}>Balanced – ready to add</div>
+        <div role="status" style={{ background: '#E4F5E9', color: '#166534', borderRadius: 8, padding: '10px 12px', fontWeight: 600, fontSize: 13 }}>Balanced – ready to add</div>
       </DocFooter>
     </>
   );

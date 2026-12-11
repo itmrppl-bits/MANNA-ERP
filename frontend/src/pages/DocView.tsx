@@ -5,6 +5,7 @@ import { Async, Banner, ConfirmBar, ErrorBox, FieldGrid, fieldLabel, PageHeader,
 import { SumRow, TotalRow } from '../components/sales-core';
 import { parseAmount, type MoneyAccount } from '../components/banking-live';
 import CopyMenu from '../components/CopyMenu';
+import InvoicePrint from '../components/InvoicePrint';
 import { docCopy, docDef, docList, docView, paymentView } from '../docs';
 import { fmtDate, fmtDateTime, inr, inr2, qty, todayYmd, ymd } from '../format';
 import { useApi } from '../hooks';
@@ -28,7 +29,9 @@ interface DocResponse {
   doc: Doc; label: string;
   meta: { label: string; side: string; dueLabel: string; copyTo: { type: string; label: string }[]; closable: boolean };
   k: string;
-  partner: { code: string; name: string; balance: number; creditLimit: number; gstin?: string; phone?: string; billTo?: string; shipTo?: string; state?: string; openOrders: number } | null;
+  partner: { code: string; name: string; balance: number; creditLimit: number; gstin?: string; phone?: string; billTo?: string; shipTo?: string; state?: string; stateCode?: string; openOrders: number } | null;
+  /** item code → HSN, for the printed tax invoice */
+  hsn?: Record<string, string>;
   related: Related[]; journal: number[]; openAmount: number; balanceDue: number; block: string; stock: DocStock;
   /** production orders made for this sales order */
   production: ProductionRef[];
@@ -158,7 +161,7 @@ function RefundForm({ d, onDone, onClose }: { d: DocResponse; onDone: (paymentNo
   }
 
   return (
-    <section className="card no-print" style={{ padding: '18px 24px', display: 'flex', flexDirection: 'column', gap: 14, borderColor: 'var(--accent-soft-edge)' }}>
+    <section className="card no-print" style={{ padding: '18px 24px', display: 'flex', flexDirection: 'column', gap: 14, borderColor: 'var(--line)' }}>
       <div>
         <div style={{ fontWeight: 700, fontSize: 16 }}>Refund the credit to {d.doc.bpName}</div>
         <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>
@@ -280,9 +283,13 @@ export default function DocView({ type }: { type: string }) {
         const retreadNo = doc.source === 'retread' ? doc.sourceRef?.invoiceNo : undefined;
         const startEdit = () => setEdit({ dueDate: ymd(doc.dueDate), bpRef: doc.bpRef || '', salesEmployee: doc.salesEmployee || '', remarks: doc.remarks || '', shipTo: doc.shipTo || '', logistics: { ...doc.logistics } });
         const lg = (edit?.logistics ?? doc.logistics) || {};
+        // A/R invoices and credit memos print in the SAP tax-invoice layout; other documents print the screen
+        const printable = type === 'arInvoice' || type === 'arCreditMemo';
+        const branchInfo = session.meta.branches.find((b) => b.name === doc.branch);
 
         return (
           <>
+            <div className={printable ? 'print-hide' : undefined}>
             <PageHeader
               title={d.label}
               tag={<StatusTag k={d.k} approval={doc.approval} />}
@@ -353,7 +360,7 @@ export default function DocView({ type }: { type: string }) {
                   </>
                 )}
                 <label htmlFor="ref" style={fieldLabel}>{partnerWord} Ref. No.</label>
-                {edit ? <input id="ref" className="in" style={{ height: 36 }} value={edit.bpRef} onChange={(e) => setEdit({ ...edit, bpRef: e.target.value })} /> : <span>{doc.bpRef || '–'}</span>}
+                {edit ? <input id="ref" className="in" style={{ height: 32 }} value={edit.bpRef} onChange={(e) => setEdit({ ...edit, bpRef: e.target.value })} /> : <span>{doc.bpRef || '–'}</span>}
                 <span style={fieldLabel}>Branch</span><span>{doc.branch}{doc.placeOfSupply && doc.placeOfSupply !== partner?.state ? ` · place of supply ${doc.placeOfSupply}` : ''}</span>
                 <label htmlFor="st" style={fieldLabel}>Ship To</label>
                 {edit ? <textarea id="st" className="in" style={{ height: 56, resize: 'vertical' }} value={edit.shipTo} onChange={(e) => setEdit({ ...edit, shipTo: e.target.value })} /> : <span>{doc.shipTo || partner?.shipTo || '–'}</span>}
@@ -364,7 +371,7 @@ export default function DocView({ type }: { type: string }) {
                 <label htmlFor="dd" style={fieldLabel}>{d.meta.dueLabel}</label>
                 {edit ? (
                   <div>
-                    <input id="dd" className="in" style={{ height: 36 }} type="date" value={edit.dueDate} min={ymd(doc.postingDate)} aria-invalid={!!fieldError('dueDate') || undefined} onChange={(e) => setEdit({ ...edit, dueDate: e.target.value })} />
+                    <input id="dd" className="in" style={{ height: 32 }} type="date" value={edit.dueDate} min={ymd(doc.postingDate)} aria-invalid={!!fieldError('dueDate') || undefined} onChange={(e) => setEdit({ ...edit, dueDate: e.target.value })} />
                     {fieldError('dueDate') && <div className="field-err">{fieldError('dueDate')}</div>}
                   </div>
                 ) : <span style={d.k === 'overdue' ? { color: '#B91C1C', fontWeight: 600 } : undefined}>{fmtDate(doc.dueDate)}{d.k === 'overdue' ? ' · overdue' : ''}</span>}
@@ -372,7 +379,7 @@ export default function DocView({ type }: { type: string }) {
                 {isSales && (
                   <>
                     <label htmlFor="se" style={fieldLabel}>Sales Employee</label>
-                    {edit ? <input id="se" className="in" style={{ height: 36 }} value={edit.salesEmployee} onChange={(e) => setEdit({ ...edit, salesEmployee: e.target.value })} /> : <span>{doc.salesEmployee || '–'}</span>}
+                    {edit ? <input id="se" className="in" style={{ height: 32 }} value={edit.salesEmployee} onChange={(e) => setEdit({ ...edit, salesEmployee: e.target.value })} /> : <span>{doc.salesEmployee || '–'}</span>}
                   </>
                 )}
                 <span style={fieldLabel}>Payment Terms</span><span>{doc.paymentTerms || '–'}</span>
@@ -500,6 +507,19 @@ export default function DocView({ type }: { type: string }) {
                   </table>
                 </TableBox>
               </section>
+            )}
+            </div>
+            {printable && (
+              <div className="print-only">
+                <InvoicePrint
+                  doc={doc}
+                  company={session.meta.company}
+                  party={partner}
+                  hsn={d.hsn || {}}
+                  branch={branchInfo ? { state: branchInfo.state, stateCode: branchInfo.stateCode } : undefined}
+                  bases={d.related.filter((r) => r.relation === 'base').map((r) => ({ docType: r.docType || '', docNum: r.docNum }))}
+                />
+              </div>
             )}
           </>
         );

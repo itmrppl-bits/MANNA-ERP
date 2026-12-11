@@ -83,12 +83,12 @@ function Slip({ order, onSaved }: { order: RtOrder; onSaved: () => void }) {
           <span style={pairLabel}>Order</span><Link to={rtOrder(order.orderNo)} style={{ fontWeight: 600 }}>{order.orderNo} · {order.customerName}</Link>
           <label htmlFor="cf" style={pairLabel}>Collected from</label>
           {slip || !canWork ? <span>{slip?.from || order.pickupAddress || 'Brought in by customer'}</span>
-            : <input id="cf" className="in" style={{ height: 36 }} value={from} placeholder={order.collectBy === 'walkin' ? 'Brought in by customer' : ''} onChange={(e) => setFrom(e.target.value)} />}
+            : <input id="cf" className="in" style={{ height: 32 }} value={from} placeholder={order.collectBy === 'walkin' ? 'Brought in by customer' : ''} onChange={(e) => setFrom(e.target.value)} />}
           <label htmlFor="cv" style={pairLabel}>Pick-up vehicle</label>
           {slip || !canWork ? <span>{[slip?.vehicle, slip?.driver && `driver ${slip.driver}`].filter(Boolean).join(' · ') || '–'}</span> : (
             <div style={{ display: 'flex', gap: 8 }}>
-              <input id="cv" className="in" style={{ height: 36 }} placeholder="Vehicle no." value={vehicle} onChange={(e) => setVehicle(e.target.value)} />
-              <input className="in" style={{ height: 36 }} placeholder="Driver" aria-label="Driver" value={driver} onChange={(e) => setDriver(e.target.value)} />
+              <input id="cv" className="in" style={{ height: 32 }} placeholder="Vehicle no." value={vehicle} onChange={(e) => setVehicle(e.target.value)} />
+              <input className="in" style={{ height: 32 }} placeholder="Driver" aria-label="Driver" value={driver} onChange={(e) => setDriver(e.target.value)} />
             </div>
           )}
         </Pairs>
@@ -96,7 +96,7 @@ function Slip({ order, onSaved }: { order: RtOrder; onSaved: () => void }) {
           <span style={pairLabel}>Collection no.</span><span>{slip?.no || <span style={{ color: 'var(--muted)' }}>Given when the first tyre is received</span>}</span>
           <span style={pairLabel}>Date and time</span><span>{slip?.at ? fmtDateTime(slip.at) : '–'}</span>
           <label htmlFor="rb" style={pairLabel}>Received by</label>
-          {slip || !canWork ? <span>{slip?.receivedBy || '–'}</span> : <input id="rb" className="in" style={{ height: 36 }} value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} />}
+          {slip || !canWork ? <span>{slip?.receivedBy || '–'}</span> : <input id="rb" className="in" style={{ height: 32 }} value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} />}
         </Pairs>
       </section>
 

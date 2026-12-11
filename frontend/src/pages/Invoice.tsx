@@ -72,7 +72,7 @@ export default function Invoice() {
           <div style={relatedRow}>
             <span style={{ color: 'var(--label)' }}>Incoming payments</span><span style={{ color: 'var(--label)' }}>None yet</span>
           </div>
-          <div style={{ background: 'var(--accent-soft)', borderRadius: 8, padding: '10px 12px', fontSize: 13, color: '#14532D' }}>
+          <div style={{ background: '#E4F5E9', borderRadius: 8, padding: '10px 12px', fontSize: 13, color: '#166534' }}>
             Gross profit {v.grossProfit} · no below-cost approval needed
           </div>
           <div>

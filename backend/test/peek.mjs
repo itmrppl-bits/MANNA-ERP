@@ -1,8 +1,8 @@
 /**
  * Look at what one API route answers, without starting the server by hand:
  *   node test/peek.mjs GET /stock
- *   node test/peek.mjs GET "/docs/salesOrder?status=open" --as anil
- *   node test/peek.mjs GET /business-partners --company HITECH
+ *   node test/peek.mjs GET "/docs/salesOrder?status=open" --as user
+ *   node test/peek.mjs GET /business-partners --company <CODE>   (a company admin added)
  *   node test/peek.mjs POST /docs/salesOrder/preview '{"bpCode":"C10014","lines":[{"itemCode":"ITM-1001","qty":5}]}'
  * Signs in with the seed password from .env. Prints the status and the JSON (long arrays are cut to 3 rows).
  * POST and PUT really write to the database – use them with care, or re-seed afterwards.

@@ -138,7 +138,7 @@ export default function Approvals() {
                 return (
                   <button key={r.id} type="button" onClick={() => pick(r.id)} aria-current={on ? 'true' : undefined}
                     style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, borderBottom: '1px solid var(--line-soft)', padding: '14px 18px', font: 'inherit', cursor: 'pointer',
-                      ...(on ? { background: 'var(--accent-soft)', boxShadow: 'inset 4px 0 0 var(--accent)' } : { background: '#fff' }) }}>
+                      ...(on ? { background: 'var(--accent-soft)', boxShadow: 'inset 0 0 0 1px var(--accent-soft-edge)' } : { background: '#fff' }) }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
                       <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--ink)' }}>{r.doc}</span>
                       <Tag tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Tag>
@@ -252,7 +252,7 @@ function Detail({ row, mayApprove, busy, rejecting, remark, reason, reasonError,
 
       {row.status === 'approved' && (
         <>
-          <div style={{ background: 'var(--accent-soft)', border: '1px solid var(--accent-soft-edge)', borderRadius: 10, padding: '14px 16px', fontSize: 14, color: '#14532D', lineHeight: 1.5 }}>
+          <div style={{ background: '#E4F5E9', border: '1px solid #C6E9D1', borderRadius: 10, padding: '14px 16px', fontSize: 14, color: '#14532D', lineHeight: 1.5 }}>
             <b>Approved</b>{row.decidedBy ? ` by ${row.decidedBy}` : ''}{row.decidedAt ? ` on ${fmtDateTime(row.decidedAt)}` : ''}. The document was added when it was approved.
             {row.remark && <div style={{ marginTop: 6 }}><b>Remark:</b> {row.remark}</div>}
           </div>

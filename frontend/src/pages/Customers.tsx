@@ -28,7 +28,7 @@ function credit(c: Customer) {
     long: limit <= 0 ? 'No credit limit is set for this customer' : over ? `${inr(-diff)} over the credit limit` : `${inr(diff)} left before the credit limit`,
     color: limit <= 0 ? 'var(--muted)' : over ? '#991B1B' : '#166534',
     usePct: limit > 0 ? Math.min(100, Math.max(0, Math.round((used / limit) * 100))) : 0,
-    bar: over ? 'var(--danger)' : 'var(--accent)',
+    bar: over ? 'var(--danger)' : 'var(--chart)',
   };
 }
 

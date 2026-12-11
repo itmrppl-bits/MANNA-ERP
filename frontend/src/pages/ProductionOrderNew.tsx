@@ -204,12 +204,12 @@ export default function ProductionOrderNew() {
           </GridField>
           <GridField label="Planned quantity" htmlFor="pq" error={fieldError('plannedQty')}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <input id="pq" className="in" style={{ height: 36, width: 140, textAlign: 'right' }} inputMode="decimal" value={plannedQty} aria-invalid={fieldError('plannedQty') ? true : undefined} onChange={(e) => setPlannedQty(e.target.value)} />
+              <input id="pq" className="in" style={{ height: 32, width: 140, textAlign: 'right' }} inputMode="decimal" value={plannedQty} aria-invalid={fieldError('plannedQty') ? true : undefined} onChange={(e) => setPlannedQty(e.target.value)} />
               <span>{bom?.uom}</span>
             </div>
           </GridField>
           <GridField label="Warehouse" htmlFor="pw" error={fieldError('warehouse')} hint="Where the finished product is received">
-            <select id="pw" className="in" style={{ height: 36 }} value={chosenWh} aria-invalid={fieldError('warehouse') ? true : undefined} onChange={(e) => setWarehouse(e.target.value)}>
+            <select id="pw" className="in" style={{ height: 32 }} value={chosenWh} aria-invalid={fieldError('warehouse') ? true : undefined} onChange={(e) => setWarehouse(e.target.value)}>
               <option value="">Choose…</option>
               {whOptions(allowed)}
             </select>
@@ -217,13 +217,13 @@ export default function ProductionOrderNew() {
         </FieldGrid>
         <FieldGrid style={{ alignItems: 'start' }}>
           <GridField label="Order Date" htmlFor="po" hint={orderDate ? undefined : 'Left empty, today is used.'}>
-            <input id="po" className="in" style={{ height: 36 }} type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} />
+            <input id="po" className="in" style={{ height: 32 }} type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} />
           </GridField>
           <GridField label="Due Date" htmlFor="pd" error={fieldError('dueDate')} hint={dueDate ? undefined : 'Left empty, the order date is used.'}>
-            <input id="pd" className="in" style={{ height: 36 }} type="date" value={dueDate} min={orderDate || undefined} aria-invalid={fieldError('dueDate') ? true : undefined} onChange={(e) => setDueDate(e.target.value)} />
+            <input id="pd" className="in" style={{ height: 32 }} type="date" value={dueDate} min={orderDate || undefined} aria-invalid={fieldError('dueDate') ? true : undefined} onChange={(e) => setDueDate(e.target.value)} />
           </GridField>
           <GridField label="For Sales Order" htmlFor="ps" error={fieldError('salesOrder')} hint="Optional: the number of the sales order this is made for">
-            <input id="ps" className="in" style={{ height: 36, width: 180 }} inputMode="numeric" value={salesOrder} aria-invalid={fieldError('salesOrder') ? true : undefined} onChange={(e) => setSalesOrder(e.target.value.replace(/\D/g, ''))} />
+            <input id="ps" className="in" style={{ height: 32, width: 180 }} inputMode="numeric" value={salesOrder} aria-invalid={fieldError('salesOrder') ? true : undefined} onChange={(e) => setSalesOrder(e.target.value.replace(/\D/g, ''))} />
           </GridField>
         </FieldGrid>
       </section>

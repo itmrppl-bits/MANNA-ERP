@@ -215,7 +215,7 @@ function ItemView({ item, vendors, onChange }: { item: Item; vendors: Vendor[]; 
         {onChange && <button type="button" className="btn2 no-print" onClick={onChange}>Change</button>}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {tags.map((t) => <span key={t} className="tag" style={{ background: 'var(--accent-soft)', color: '#14532D' }}>{t}</span>)}
+        {tags.map((t) => <span key={t} className="tag" style={{ background: '#E4F5E9', color: '#166534' }}>{t}</span>)}
         {!item.active && <Tag tone="gray">Inactive</Tag>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: '12px 20px', fontSize: 14 }}>

@@ -9,7 +9,10 @@ import { useSession } from '../session';
 interface CompanyRow {
   code: string; name: string; address: string; gstin: string; state: string; active: boolean;
   database: string; users?: number; createdAt?: string; createdBy?: string;
+  /** the invoice footer */
+  pan: string; bank: Bank; jurisdiction: string; declaration: string; invoiceTerms: string;
 }
+interface Bank { name: string; branch: string; accountNo: string; ifsc: string }
 interface CompaniesResponse { rows: CompanyRow[]; states: string[] }
 interface BranchDraft { name: string; state: string }
 
@@ -78,7 +81,7 @@ function AddCompany({ states, onAdded }: { states: string[]; onAdded: () => void
                   <StateSelect id={`co-br-${i}`} value={b.state} states={states} blank="State…" onChange={(v) => setBranch(i, { state: v })} />
                 </div>
                 {branches.length > 1 && (
-                  <button type="button" className="btn2" style={{ height: 36, padding: '0 10px' }} aria-label={`Remove branch ${i + 1}`} onClick={() => { setError(null); setBranches((rows) => rows.filter((_, n) => n !== i)); }}>×</button>
+                  <button type="button" className="btn2" style={{ height: 32, padding: '0 10px' }} aria-label={`Remove branch ${i + 1}`} onClick={() => { setError(null); setBranches((rows) => rows.filter((_, n) => n !== i)); }}>×</button>
                 )}
               </div>
             ))}
@@ -106,18 +109,30 @@ function EditCompany({ row, states, onDone, onCancel }: { row: CompanyRow; state
   const [gstin, setGstin] = useState(row.gstin);
   const [address, setAddress] = useState(row.address);
   const [state, setState] = useState(row.state);
+  const [pan, setPan] = useState(row.pan || '');
+  const [bank, setBank] = useState<Bank>({ name: row.bank?.name || '', branch: row.bank?.branch || '', accountNo: row.bank?.accountNo || '', ifsc: row.bank?.ifsc || '' });
+  const [jurisdiction, setJurisdiction] = useState(row.jurisdiction || '');
+  const [declaration, setDeclaration] = useState(row.declaration || '');
+  const [invoiceTerms, setInvoiceTerms] = useState(row.invoiceTerms || '');
   const [error, setError] = useState<ApiError | null>(null);
   const fe = (field: string) => fieldErr(error, field);
+  const setBankField = (k: keyof Bank, v: string) => { setError(null); setBank({ ...bank, [k]: v }); };
 
   const [save, busy] = useAction(async () => {
     setError(null);
-    await api.put(`/companies/${row.code}`, { name: name.trim(), gstin: gstin.trim(), address: address.trim(), state });
+    await api.put(`/companies/${row.code}`, {
+      name: name.trim(), gstin: gstin.trim(), address: address.trim(), state,
+      pan: pan.trim(), bank, jurisdiction: jurisdiction.trim(), declaration: declaration.trim(), invoiceTerms: invoiceTerms.trim(),
+    });
     toast.ok(`${name.trim()} saved.`);
     onDone();
   }, setError);
 
-  const known = !!error?.details?.field && ['name', 'gstin', 'state'].includes(error.details.field);
-  const dirty = name.trim() !== row.name || gstin.trim() !== row.gstin || address.trim() !== row.address || state !== row.state;
+  const known = !!error?.details?.field && ['name', 'gstin', 'state', 'pan', 'ifsc'].includes(error.details.field);
+  const was = row.bank || { name: '', branch: '', accountNo: '', ifsc: '' };
+  const dirty = name.trim() !== row.name || gstin.trim() !== row.gstin || address.trim() !== row.address || state !== row.state
+    || pan.trim() !== (row.pan || '') || (Object.keys(bank) as (keyof Bank)[]).some((k) => bank[k].trim() !== (was[k] || ''))
+    || jurisdiction.trim() !== (row.jurisdiction || '') || declaration.trim() !== (row.declaration || '') || invoiceTerms.trim() !== (row.invoiceTerms || '');
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (dirty && name.trim()) void save(); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -135,10 +150,37 @@ function EditCompany({ row, states, onDone, onCancel }: { row: CompanyRow; state
       <Field label="Address" htmlFor={`ce-addr-${row.code}`}>
         <input id={`ce-addr-${row.code}`} className="in" value={address} maxLength={200} onChange={(e) => { setError(null); setAddress(e.target.value); }} />
       </Field>
+      <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>Invoice footer</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        <Field label="PAN" htmlFor={`ce-pan-${row.code}`} error={fe('pan')} style={{ flex: '1 1 140px' }}>
+          <input id={`ce-pan-${row.code}`} className="in" style={mono} value={pan} maxLength={10} aria-invalid={fe('pan') ? true : undefined} onChange={(e) => { setError(null); setPan(e.target.value.toUpperCase().replace(/\s/g, '')); }} />
+        </Field>
+        <Field label="Bank name" htmlFor={`ce-bank-${row.code}`} style={{ flex: '2 1 180px' }}>
+          <input id={`ce-bank-${row.code}`} className="in" value={bank.name} maxLength={80} onChange={(e) => setBankField('name', e.target.value)} />
+        </Field>
+        <Field label="Bank branch" htmlFor={`ce-bbr-${row.code}`} style={{ flex: '2 1 180px' }}>
+          <input id={`ce-bbr-${row.code}`} className="in" value={bank.branch} maxLength={80} onChange={(e) => setBankField('branch', e.target.value)} />
+        </Field>
+        <Field label="Account number" htmlFor={`ce-acc-${row.code}`} style={{ flex: '1 1 160px' }}>
+          <input id={`ce-acc-${row.code}`} className="in" style={mono} value={bank.accountNo} maxLength={30} onChange={(e) => setBankField('accountNo', e.target.value.replace(/\s/g, ''))} />
+        </Field>
+        <Field label="IFSC" htmlFor={`ce-ifsc-${row.code}`} error={fe('ifsc')} style={{ flex: '1 1 120px' }}>
+          <input id={`ce-ifsc-${row.code}`} className="in" style={mono} value={bank.ifsc} maxLength={11} aria-invalid={fe('ifsc') ? true : undefined} onChange={(e) => setBankField('ifsc', e.target.value.toUpperCase().replace(/\s/g, ''))} />
+        </Field>
+        <Field label="Jurisdiction" htmlFor={`ce-jur-${row.code}`} hint="e.g. Perumbavoor" style={{ flex: '1 1 160px' }}>
+          <input id={`ce-jur-${row.code}`} className="in" value={jurisdiction} maxLength={60} onChange={(e) => { setError(null); setJurisdiction(e.target.value); }} />
+        </Field>
+      </div>
+      <Field label="Declaration" htmlFor={`ce-dec-${row.code}`} hint="Empty: the standard declaration is printed">
+        <input id={`ce-dec-${row.code}`} className="in" value={declaration} maxLength={500} onChange={(e) => { setError(null); setDeclaration(e.target.value); }} />
+      </Field>
+      <Field label="Terms and conditions" htmlFor={`ce-terms-${row.code}`} hint="e.g. interest on late payment">
+        <textarea id={`ce-terms-${row.code}`} className="in" style={{ height: 56, padding: '8px 12px', resize: 'vertical' }} value={invoiceTerms} maxLength={500} onChange={(e) => { setError(null); setInvoiceTerms(e.target.value); }} />
+      </Field>
       {error && !known && <ErrorBox title="Not saved." error={error} />}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button type="submit" className="btn" style={{ height: 36 }} disabled={busy || !dirty || !name.trim()}>{busy ? 'Saving…' : 'Save'}</button>
-        <button type="button" className="btn2" style={{ height: 36 }} disabled={busy} onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn" style={{ height: 32 }} disabled={busy || !dirty || !name.trim()}>{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" className="btn2" style={{ height: 32 }} disabled={busy} onClick={onCancel}>Cancel</button>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>These details are printed on this company's invoices.</span>
       </div>
     </form>

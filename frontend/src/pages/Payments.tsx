@@ -66,7 +66,7 @@ export default function Payments({ kind }: { kind: PayKind }) {
       />
 
       {bp && (
-        <Banner tone="note" action={<button type="button" className="btn2" style={{ height: 36 }} onClick={showAllPartners}>Show every {partnerWord}</button>}>
+        <Banner tone="note" action={<button type="button" className="btn2" style={{ height: 32 }} onClick={showAllPartners}>Show every {partnerWord}</button>}>
           Only the payments of <b>{bp}</b> are listed.
         </Banner>
       )}

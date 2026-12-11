@@ -96,13 +96,13 @@ function Form({ delivery: d, collected, reload }: { delivery: RtDelivery; collec
           <span style={pairLabel}>Customer</span><span style={{ fontWeight: 600 }}>{d.customerName}</span>
           <span style={pairLabel}>Order</span><Link to={rtOrder(d.orderNo)}>{d.orderNo}</Link>
           <label htmlFor="dt" style={pairLabel}>Deliver to</label>
-          {canWork ? <input id="dt" className="in" style={{ height: 36 }} value={head.deliverTo} onChange={(e) => setHead({ ...head, deliverTo: e.target.value })} onBlur={() => saveHead({ deliverTo: head.deliverTo })} /> : <span>{d.deliverTo || '–'}</span>}
+          {canWork ? <input id="dt" className="in" style={{ height: 32 }} value={head.deliverTo} onChange={(e) => setHead({ ...head, deliverTo: e.target.value })} onBlur={() => saveHead({ deliverTo: head.deliverTo })} /> : <span>{d.deliverTo || '–'}</span>}
         </Pairs>
         <Pairs style={{ flex: '1 1 300px' }}>
           <label htmlFor="dd" style={pairLabel}>Date</label>
-          {canWork ? <input id="dd" className="in" style={{ height: 36 }} type="date" value={head.date} onChange={(e) => { setHead({ ...head, date: e.target.value }); if (e.target.value) void saveHead({ date: e.target.value }); }} /> : <span>{fmtDate(d.date)}</span>}
+          {canWork ? <input id="dd" className="in" style={{ height: 32 }} type="date" value={head.date} onChange={(e) => { setHead({ ...head, date: e.target.value }); if (e.target.value) void saveHead({ date: e.target.value }); }} /> : <span>{fmtDate(d.date)}</span>}
           <label htmlFor="dv" style={pairLabel}>Vehicle</label>
-          {canWork ? <input id="dv" className="in" style={{ height: 36 }} value={head.vehicle} placeholder="Vehicle no." onChange={(e) => setHead({ ...head, vehicle: e.target.value })} onBlur={() => saveHead({ vehicle: head.vehicle })} /> : <span>{d.vehicle || '–'}</span>}
+          {canWork ? <input id="dv" className="in" style={{ height: 32 }} value={head.vehicle} placeholder="Vehicle no." onChange={(e) => setHead({ ...head, vehicle: e.target.value })} onBlur={() => saveHead({ vehicle: head.vehicle })} /> : <span>{d.vehicle || '–'}</span>}
           <span style={pairLabel}>Promised</span>
           <span style={{ color: late ? '#B91C1C' : '#166534', fontWeight: 600 }}>{d.promisedDate ? `${fmtDate(d.promisedDate)} · ${late ? 'late' : 'on time'}` : '–'}</span>
         </Pairs>

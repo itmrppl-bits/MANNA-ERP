@@ -71,10 +71,10 @@ export default function Dashboard() {
         actions={<Segmented label="Period" value={period} onChange={setPeriod} options={PERIODS} />}
       />
 
-      <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16, background: 'var(--accent-soft)', border: '1px solid var(--accent-soft-edge)', borderRadius: 12, padding: '18px 22px' }}>
+      <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, background: '#fff', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 16px' }}>
         <div>
-          <div style={{ fontSize: 18, fontWeight: 700 }}>Welcome back, {session.user.name}</div>
-          <div style={{ fontSize: 14, color: 'var(--text-2)', marginTop: 4 }}>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>Welcome back, {session.user.name}</div>
+          <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>
             {session.meta.company.name} · {session.branch}
             {seeApprovals && <> · {waiting > 0 ? <b>{plural(waiting, 'approval')} waiting</b> : 'No approvals waiting'}</>}
             {data && <> · Figures read {fmtDateTime(data.asOf)}</>}
@@ -207,7 +207,7 @@ function MonthsChart({ months, asTable }: { months: { month: string; total: numb
         {months.map((m) => (
           <div key={m.month} title={`${m.month}: ${inr(m.total)}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 6 }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)' }}>{lakh(m.total)}</div>
-            <div style={{ width: '100%', maxWidth: 56, borderRadius: '6px 6px 0 0', background: 'var(--accent)', border: m.total > 0 ? '1px solid var(--accent-edge)' : 0, height: `${Math.round((m.total / max) * 100)}%` }} />
+            <div style={{ width: '100%', maxWidth: 56, borderRadius: '6px 6px 0 0', background: 'var(--chart)', border: 0, height: `${Math.round((m.total / max) * 100)}%` }} />
           </div>
         ))}
       </div>
@@ -240,7 +240,7 @@ function TopCustomers({ rows, asTable, periodWords }: { rows: { code: string; na
             <span style={{ color: 'var(--label)', whiteSpace: 'nowrap' }}>₹{lakh(c.total)} L</span>
           </div>
           <div aria-hidden="true" style={{ height: 10, background: 'var(--line-soft)', borderRadius: 99 }}>
-            <div style={{ height: 10, borderRadius: 99, background: 'var(--accent)', width: `${max > 0 ? Math.round((c.total / max) * 100) : 0}%` }} />
+            <div style={{ height: 6, borderRadius: 3, background: 'var(--chart)', width: `${max > 0 ? Math.round((c.total / max) * 100) : 0}%` }} />
           </div>
         </div>
       ))}

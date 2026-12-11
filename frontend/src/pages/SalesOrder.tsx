@@ -33,25 +33,25 @@ export default function SalesOrder() {
         <FieldGrid style={{ flex: '1 1 420px' }}>
           <label htmlFor="cc" style={fieldLabel}>Customer</label>
           <div style={{ display: 'flex', gap: 8 }}>
-            <input id="cc" className="in" style={{ height: 36 }} defaultValue={h.customerCode} />
-            <Link className="tb" to={PATHS.Customers} aria-label="Open customer" style={{ width: 36, height: 36, border: '1px solid var(--field-edge)', flex: 'none' }}>→</Link>
+            <input id="cc" className="in" style={{ height: 32 }} defaultValue={h.customerCode} />
+            <Link className="tb" to={PATHS.Customers} aria-label="Open customer" style={{ width: 36, height: 32, border: '1px solid var(--field-edge)', flex: 'none' }}>→</Link>
           </div>
           <span style={fieldLabel}>Name</span><span style={{ fontWeight: 600 }}>{h.customerName}</span>
           <span style={fieldLabel}>Balance / Credit limit</span><span><b style={{ color: 'var(--danger-ink)' }}>{h.balance}</b> / {h.creditLimit}</span>
-          <label htmlFor="ref" style={fieldLabel}>Customer Ref. No.</label><input id="ref" className="in" style={{ height: 36 }} defaultValue={h.customerRef} />
+          <label htmlFor="ref" style={fieldLabel}>Customer Ref. No.</label><input id="ref" className="in" style={{ height: 32 }} defaultValue={h.customerRef} />
           <label htmlFor="br" style={fieldLabel}>Branch</label>
-          <select id="br" className="in" style={{ height: 36 }}>{h.branches.map((b) => <option key={b}>{b}</option>)}</select>
+          <select id="br" className="in" style={{ height: 32 }}>{h.branches.map((b) => <option key={b}>{b}</option>)}</select>
         </FieldGrid>
         <FieldGrid style={{ flex: '1 1 360px' }}>
           <span style={fieldLabel}>No.</span>
           <div style={{ display: 'flex', gap: 8 }}>
-            <select className="in" style={{ height: 36, width: 150 }} aria-label="Series"><option>{h.series}</option></select>
-            <input className="in" style={{ height: 36 }} defaultValue={h.number} aria-label="Number" readOnly />
+            <select className="in" style={{ height: 32, width: 150 }} aria-label="Series"><option>{h.series}</option></select>
+            <input className="in" style={{ height: 32 }} defaultValue={h.number} aria-label="Number" readOnly />
           </div>
           <span style={fieldLabel}>Status</span><span><Tag tone="blue">Open</Tag></span>
-          <label htmlFor="pd" style={fieldLabel}>Posting Date</label><input id="pd" className="in" style={{ height: 36 }} type="date" defaultValue={h.postingDate} />
-          <label htmlFor="dd" style={fieldLabel}>Delivery Date</label><input id="dd" className="in" style={{ height: 36 }} type="date" defaultValue={h.deliveryDate} />
-          <label htmlFor="docd" style={fieldLabel}>Document Date</label><input id="docd" className="in" style={{ height: 36 }} type="date" defaultValue={h.documentDate} />
+          <label htmlFor="pd" style={fieldLabel}>Posting Date</label><input id="pd" className="in" style={{ height: 32 }} type="date" defaultValue={h.postingDate} />
+          <label htmlFor="dd" style={fieldLabel}>Delivery Date</label><input id="dd" className="in" style={{ height: 32 }} type="date" defaultValue={h.deliveryDate} />
+          <label htmlFor="docd" style={fieldLabel}>Document Date</label><input id="docd" className="in" style={{ height: 32 }} type="date" defaultValue={h.documentDate} />
         </FieldGrid>
       </section>
 

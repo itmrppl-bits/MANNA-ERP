@@ -309,7 +309,7 @@ export default function DocForm({ type }: { type: string }) {
           <div>
             <div style={{ display: 'flex', gap: 8 }}>
               <Picker id="cc" value={bpCode} options={partnerOptions} onPick={(v) => { setBpCode(v); if (!v) partnerApplied.current = ''; }} placeholder="Type a name or code" disabled={locked} invalid={!!fieldError('bpCode')} />
-              {bp && session.can('cust', 'View') && <Link className="tb" to={businessPartner(bp.code)} aria-label={`Open ${bp.name}`} style={{ width: 36, height: 36, border: '1px solid var(--field-edge)', flex: 'none' }}>→</Link>}
+              {bp && session.can('cust', 'View') && <Link className="tb" to={businessPartner(bp.code)} aria-label={`Open ${bp.name}`} style={{ width: 36, height: 32, border: '1px solid var(--field-edge)', flex: 'none' }}>→</Link>}
             </div>
             {fieldError('bpCode') && <div className="field-err">{fieldError('bpCode')}</div>}
           </div>
@@ -325,10 +325,10 @@ export default function DocForm({ type }: { type: string }) {
             </>
           )}
           <label htmlFor="ref" style={fieldLabel}>{partnerWord} Ref. No.</label>
-          <input id="ref" className="in" style={{ height: 36 }} value={bpRef} onChange={(e) => setBpRef(e.target.value)} placeholder={isSales ? "The customer's PO number" : "The vendor's bill or challan number"} />
+          <input id="ref" className="in" style={{ height: 32 }} value={bpRef} onChange={(e) => setBpRef(e.target.value)} placeholder={isSales ? "The customer's PO number" : "The vendor's bill or challan number"} />
           <label htmlFor="br" style={fieldLabel}>Branch</label>
           <div>
-            <select id="br" className="in" style={{ height: 36 }} value={branch} disabled={session.branchLocked || locked} aria-invalid={!!fieldError('branch') || undefined} onChange={(e) => setBranch(e.target.value)}>
+            <select id="br" className="in" style={{ height: 32 }} value={branch} disabled={session.branchLocked || locked} aria-invalid={!!fieldError('branch') || undefined} onChange={(e) => setBranch(e.target.value)}>
               {!branch && <option value="">Choose…</option>}
               {session.meta.branches.map((b) => <option key={b.code}>{b.name}</option>)}
             </select>
@@ -340,23 +340,23 @@ export default function DocForm({ type }: { type: string }) {
           <span style={fieldLabel}>Status</span><span><Tag tone="blue">Open</Tag></span>
           <label htmlFor="pd" style={fieldLabel}>Posting Date</label>
           <div>
-            <input id="pd" className="in" style={{ height: 36 }} type="date" value={postingDate} aria-invalid={!!fieldError('postingDate') || undefined} onChange={(e) => setPostingDate(e.target.value)} />
+            <input id="pd" className="in" style={{ height: 32 }} type="date" value={postingDate} aria-invalid={!!fieldError('postingDate') || undefined} onChange={(e) => setPostingDate(e.target.value)} />
             {fieldError('postingDate') && <div className="field-err">{fieldError('postingDate')}</div>}
           </div>
           <label htmlFor="dd" style={fieldLabel}>{def.dueLabel}</label>
           <div>
-            <input id="dd" className="in" style={{ height: 36 }} type="date" value={dueDate} min={postingDate} aria-invalid={!!fieldError('dueDate') || undefined} onChange={(e) => { setDueDate(e.target.value); setDueTouched(true); }} />
+            <input id="dd" className="in" style={{ height: 32 }} type="date" value={dueDate} min={postingDate} aria-invalid={!!fieldError('dueDate') || undefined} onChange={(e) => { setDueDate(e.target.value); setDueTouched(true); }} />
             {fieldError('dueDate') && <div className="field-err">{fieldError('dueDate')}</div>}
           </div>
           <label htmlFor="docd" style={fieldLabel}>Document Date</label>
-          <input id="docd" className="in" style={{ height: 36 }} type="date" value={docDate} onChange={(e) => setDocDate(e.target.value)} />
+          <input id="docd" className="in" style={{ height: 32 }} type="date" value={docDate} onChange={(e) => setDocDate(e.target.value)} />
         </FieldGrid>
       </section>
 
       {sources.data && sources.data.rows.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--line-soft)', borderRadius: 10, padding: '12px 16px', fontSize: 13, color: 'var(--text-2)' }}>
           <span><b>Copy From:</b> {bp?.name} has open documents you can start from.</span>
-          <select className="in" style={{ width: 'auto', height: 36, flex: '0 1 420px' }} value="" aria-label="Copy from an open document"
+          <select className="in" style={{ width: 'auto', height: 32, flex: '0 1 420px' }} value="" aria-label="Copy from an open document"
             onChange={(e) => { const [t, num] = e.target.value.split(':'); if (t && num) void copyFrom(t, num); }}>
             <option value="">Choose a document…</option>
             {sources.data.rows.map((s) => <option key={`${s.docType}:${s.docNum}`} value={`${s.docType}:${s.docNum}`}>{s.label} · {fmtDate(s.postingDate)} · open {inr(s.open)}</option>)}

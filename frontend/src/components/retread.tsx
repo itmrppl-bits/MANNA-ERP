@@ -117,7 +117,7 @@ export function CardHead({ title, note }: { title: string; note?: ReactNode }) {
 /** The green / amber line under a tick list: “All 4 tyres received.” */
 export function TickStatus({ done, children }: { done: boolean; children: ReactNode }) {
   return (
-    <div role="status" style={{ borderRadius: 10, padding: '12px 16px', fontSize: 14, fontWeight: 600, ...(done ? { background: 'var(--accent-soft)', color: '#14532D' } : { background: '#FEF3C7', color: '#713F12' }) }}>
+    <div role="status" style={{ borderRadius: 10, padding: '12px 16px', fontSize: 14, fontWeight: 600, ...(done ? { background: '#E4F5E9', color: '#166534' } : { background: '#FEF3C7', color: '#713F12' }) }}>
       {children}
     </div>
   );

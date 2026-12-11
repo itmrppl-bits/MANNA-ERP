@@ -98,8 +98,8 @@ function SalesAnalysis() {
                 );
               })}
             </div>
-            <div><label className="lbl" htmlFor="d1">From</label><input id="d1" className="in" type="date" style={{ width: 150, height: 36 }} value={from} max={to || undefined} aria-invalid={wrongWay || undefined} onChange={(e) => setFrom(e.target.value)} /></div>
-            <div><label className="lbl" htmlFor="d2">To</label><input id="d2" className="in" type="date" style={{ width: 150, height: 36 }} value={to} min={from || undefined} aria-invalid={wrongWay || undefined} onChange={(e) => setTo(e.target.value)} /></div>
+            <div><label className="lbl" htmlFor="d1">From</label><input id="d1" className="in" type="date" style={{ width: 150, height: 32 }} value={from} max={to || undefined} aria-invalid={wrongWay || undefined} onChange={(e) => setFrom(e.target.value)} /></div>
+            <div><label className="lbl" htmlFor="d2">To</label><input id="d2" className="in" type="date" style={{ width: 150, height: 32 }} value={to} min={from || undefined} aria-invalid={wrongWay || undefined} onChange={(e) => setTo(e.target.value)} /></div>
           </div>
         </div>
 
@@ -171,7 +171,7 @@ function SalesBars({ rows, totalSales, newestFirst }: { rows: SalesRow[]; totalS
             <span style={{ color: 'var(--label)', whiteSpace: 'nowrap' }}>{share(r.sales, totalSales)}</span>
           </div>
           <div aria-hidden="true" style={{ height: 10, background: 'var(--line-soft)', borderRadius: 99 }}>
-            <div style={{ height: 10, borderRadius: 99, background: 'var(--accent)', width: `${top > 0 ? Math.max(0, Math.round((r.sales / top) * 100)) : 0}%` }} />
+            <div style={{ height: 6, borderRadius: 3, background: 'var(--chart)', width: `${top > 0 ? Math.max(0, Math.round((r.sales / top) * 100)) : 0}%` }} />
           </div>
         </div>
       ))}
@@ -248,7 +248,7 @@ function Aging() {
           </div>
           <div className="no-print">
             <label className="lbl" htmlFor="asat">Count days late to</label>
-            <input id="asat" className="in" type="date" style={{ width: 160, height: 36 }} value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+            <input id="asat" className="in" type="date" style={{ width: 160, height: 32 }} value={asOf} onChange={(e) => setAsOf(e.target.value)} />
           </div>
         </div>
 

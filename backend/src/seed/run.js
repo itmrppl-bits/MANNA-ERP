@@ -27,7 +27,7 @@ import {
   addToBatch, advanceJobCard, collectOrder, createDelivery, finishBatch, invoiceDelivery, saveInspection, saveOrder, startBatch, updateDelivery,
 } from '../services/retread.js';
 import { buildCompanyIndexes, dropCompanyDatabase, runInCompany } from '../lib/tenant.js';
-import { createCompany, dbNameFor, fiscalPeriods } from '../services/companies.js';
+import { dbNameFor, fiscalPeriods } from '../services/companies.js';
 import * as data from './data.js';
 
 const reset = process.argv.includes('--reset');
@@ -70,7 +70,12 @@ async function lockOldPeriods() {
 /* ------------------------------------------------------------ seed helpers */
 
 const sessions = {};
-const as = (username) => ({ user: sessions[username] });
+/**
+ * The sample documents are written as the work of several demo people. The seed now makes two
+ * sign-ins only, so that work is posted as `user` and the approvals are decided by `admin`.
+ */
+const ACTOR = { anil: 'user', meera: 'user', ravi: 'user', priya: 'user', biju: 'user', deepa: 'admin' };
+const as = (username) => ({ user: sessions[ACTOR[username] || username] });
 
 const timeline = [];
 /** Schedule one step `n` days ago. Steps run oldest first. */
@@ -471,13 +476,6 @@ async function fillFirstCompany(company) {
   console.log(`  ${docs} documents, ${jes} journal entries, ${cards} job cards, ${pending} approvals waiting.`);
 }
 
-/** The second company starts empty: its own branches, chart and periods, plus two customers to try it with. */
-async function fillSecondCompany(company) {
-  await BusinessPartner.insertMany(data.secondCompany.partners);
-  await Counter.insertMany(Object.entries(data.secondCompany.counters).map(([_id, seq]) => ({ _id, seq })));
-  console.log(`${company.name} (${company.dbName}): starting setup only – ${data.secondCompany.branches.map((b) => b.name).join(', ')}.`);
-}
-
 async function main() {
   await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 8000 });
   const mainDb = mongoose.connection.name;
@@ -498,8 +496,8 @@ async function main() {
   await Company.createIndexes();
   await User.createIndexes();
 
-  // the first company, with the sample users working in it
-  const first = (await Company.create({ ...config.company, state: String(config.company.state || '').replace(/^d+s*[–-]s*/, ''), dbName: dbNameFor(config.company.code), active: true, createdBy: 'seed' })).toObject();
+  // the company, with its two sign-ins (admin and user); admin adds everyone and everything else
+  const first = (await Company.create({ ...config.company, state: String(config.company.state || '').replace(/^\d+\s*[–-]\s*/, ''), dbName: dbNameFor(config.company.code), active: true, createdBy: 'seed' })).toObject();
   await dropCompanyDatabase(first.dbName);
   const passwordHash = await bcrypt.hash(config.seedPassword, 10);
   await User.insertMany(data.users.map(({ role, branch, active, ...u }) => ({
@@ -508,19 +506,9 @@ async function main() {
   })));
   await runInCompany(first, () => fillFirstCompany(first));
 
-  // the second company: added the way the Companies screen adds one
-  const two = data.secondCompany;
-  await dropCompanyDatabase(dbNameFor(two.code));
-  const admin = await User.findOne({ username: 'admin' });
-  const second = await createCompany({ code: two.code, name: two.name, state: two.state, branches: two.branches }, { id: String(admin._id), username: 'seed' });
-  for (const [username, role] of Object.entries(two.users)) {
-    await User.updateOne({ username, 'access.company': { $ne: second.code } }, { $push: { access: { company: second.code, role, branch: 'All branches', active: true } } });
-  }
-  await runInCompany(second, () => fillSecondCompany(second));
-
   console.log('Done.');
   console.log(`Users: ${data.users.filter((u) => u.active !== false).map((u) => u.username).join(', ')} (password: the SEED_PASSWORD in backend/.env).`);
-  console.log(`In both companies: admin, ${Object.keys(two.users).filter((u) => u !== 'admin').join(', ')}.`);
+  console.log('Further users and companies: add them as admin under Administration › Users & Roles and › Companies.');
 }
 
 main()

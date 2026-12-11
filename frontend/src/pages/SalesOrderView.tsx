@@ -22,7 +22,7 @@ export default function SalesOrderView() {
       <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700 }}>Sales Order {docNum}</h1>
+            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Sales Order {docNum}</h1>
             <Tag tone={o.statusTone}>{o.status}</Tag>
           </div>
           <div className="crumb">Home / Sales – A/R / <Link to={PATHS.SalesOrders}>Sales Orders</Link> / {docNum}</div>
@@ -50,7 +50,7 @@ export default function SalesOrderView() {
         </div>
       )}
       {closed && (
-        <div role="status" style={{ background: 'var(--accent-soft)', border: '1px solid var(--accent-soft-edge)', borderRadius: 10, padding: '12px 16px', fontSize: 14, color: '#14532D', fontWeight: 600 }}>
+        <div role="status" style={{ background: '#E4F5E9', border: '1px solid #C6E9D1', borderRadius: 10, padding: '12px 16px', fontSize: 14, color: '#14532D', fontWeight: 600 }}>
           Sales Order {docNum} closed. Committed stock released.
         </div>
       )}

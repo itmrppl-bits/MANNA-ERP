@@ -18,11 +18,19 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** The company's database sits beside the main one: manna_erp → manna_erp_<code>. */
 export const dbNameFor = (code) => `${mongoose.connection.name}_${String(code).toLowerCase()}`;
 
+/** The invoice footer: PAN, bank account, jurisdiction, declaration and terms (Administration › Companies). */
+export const printDetails = (c) => ({
+  pan: c.pan || '',
+  bank: { name: c.bank?.name || '', branch: c.bank?.branch || '', accountNo: c.bank?.accountNo || '', ifsc: c.bank?.ifsc || '' },
+  jurisdiction: c.jurisdiction || '', declaration: c.declaration || '', invoiceTerms: c.invoiceTerms || '',
+});
+
 /** What screens and printed documents may know about the company. */
 export const companyDetails = (c) => ({
   code: c.code, name: c.name, address: c.address || '', gstin: c.gstin || '',
   // printed with the GST state code in front: 32 – Kerala
   state: GST_STATES[c.state] ? `${GST_STATES[c.state]} – ${c.state}` : c.state || '',
+  ...printDetails(c),
 });
 
 /** The companies a user can work in right now: their access is on and the company is switched on. */

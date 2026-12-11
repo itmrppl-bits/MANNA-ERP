@@ -38,7 +38,7 @@ async function main() {
   await get('/auth/config');
   await get('/dashboard', { expect: 401, as: '' });
   await post('/auth/login', { username: 'admin', password: 'not-the-password' }, { expect: 401 });
-  await post('/auth/login', { username: 'suresh', password: config.seedPassword }, { expect: 401 });
+  await post('/auth/login', { username: 'nobody', password: config.seedPassword }, { expect: 401 });
   token = await login('admin');
   const me = await get('/auth/me');
   const meta = await get('/auth/meta');
@@ -115,11 +115,20 @@ async function main() {
   const invs = await get('/retread/invoices');
   if (invs.rows?.[0]) await get(`/retread/invoices/${invs.rows[0].invoiceNo}`);
 
-  // a one-branch user with a narrow role
-  const anil = await login('anil');
-  await get('/docs/salesOrder', { as: anil });
-  await get('/users', { as: anil, expect: 403 });
-  await post('/docs/arInvoice', { bpCode: 'C10021', lines: [{ itemCode: 'ITM-1001', qty: 1 }] }, { as: anil, expect: 403 });
+  // the everyday sign-in: day-to-day work, no administration and no approving
+  const usr = await login('user');
+  await get('/docs/salesOrder', { as: usr });
+  await get('/users', { as: usr, expect: 403 });
+  await get('/companies', { as: usr, expect: 403 });
+
+  // the printed tax invoice needs each line's HSN code and the customer's GST state code
+  const anInvoice = (await get('/docs/arInvoice')).rows?.find((r) => r.docNum);
+  if (anInvoice) {
+    const v = await get(`/docs/arInvoice/${anInvoice.docNum}`);
+    const ok = v.hsn && Object.values(v.hsn).some(Boolean) && (!v.partner?.state || v.partner.stateCode);
+    if (!ok) failed += 1;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} invoice ${anInvoice.docNum} carries HSN ${JSON.stringify(v.hsn)} and state code ${v.partner?.stateCode}`);
+  }
 
   if (write) {
     console.log('--- write flow');
@@ -142,10 +151,9 @@ async function main() {
     await post(`/docs/salesOrder/${so.docNum}/close`);
 
     const pending = (await get('/approvals')).rows.find((a) => a.status === 'pending');
-    const deepa = await login('deepa');
-    await post(`/approvals/${pending.id}/reject`, {}, { as: deepa, expect: 400 });
-    await post(`/approvals/${pending.id}/approve`, { text: 'OK' }, { as: anil, expect: 403 });
-    await post(`/approvals/${pending.id}/approve`, { text: 'Smoke test' }, { as: deepa });
+    await post(`/approvals/${pending.id}/reject`, {}, { expect: 400 });
+    await post(`/approvals/${pending.id}/approve`, { text: 'OK' }, { as: usr, expect: 403 });
+    await post(`/approvals/${pending.id}/approve`, { text: 'Smoke test' });
 
     const ro = (await post('/retread/orders', {
       customerCode: 'C10052', collectBy: 'walkin',
@@ -184,9 +192,14 @@ async function main() {
   /* ---- companies: each has its own database, and a sign-in opens only the companies it was given ---- */
   const first = token;
   const list = await get('/companies');
-  const other = (list.rows || []).find((c) => c.code !== config.company.code);
+  let other = (list.rows || []).find((c) => c.code !== config.company.code);
   console.log(`     companies: ${(list.rows || []).map((c) => `${c.code} (${c.database}, ${c.users} users)`).join(', ')}`);
-  if (!other) { failed += 1; console.log('FAIL no second company in the seed'); } else {
+  if (!other && write) {
+    // the seed makes one company; admin adds the next the way Administration › Companies does
+    other = (await post('/companies', { code: 'SMOKE', name: 'Smoke Test Co', state: 'Kerala', branches: [{ name: 'Kottayam', state: 'Kerala' }] }, { expect: 201 })).company;
+    console.log(`     added company ${other?.code} for the checks below`);
+  }
+  if (!other) { console.log('     one company only: the company checks run with --write, which adds a second one'); } else {
     const sw = await post('/auth/company', { company: other.code });
     token = sw.token;
     const me2 = await get('/auth/me');
@@ -212,13 +225,18 @@ async function main() {
       console.log(`     A/R invoice ${inv?.docNum} posted in ${other.code}, total ${inv?.total}; its trial balance adds to ${sumO.toFixed(2)}`);
       if (Math.abs(sumO) > 0.01) failed += 1;
       console.log(`     ${code} added in ${other.code}; in ${config.company.code} it answers "${there.error}"`);
+      // the invoice footer: PAN and bank details saved, a wrong PAN refused
+      const pr = (await put(`/companies/${other.code}`, { pan: 'ABCDE1234F', bank: { name: 'Test Bank', branch: 'Main', accountNo: '000111222', ifsc: 'CNRB0014301' }, jurisdiction: 'Kochi' })).company;
+      const saved = pr?.pan === 'ABCDE1234F' && pr?.bank?.ifsc === 'CNRB0014301' && pr?.jurisdiction === 'Kochi';
+      if (!saved) failed += 1;
+      console.log(`${saved ? 'ok  ' : 'FAIL'} invoice footer of ${other.code} saved`);
+      await put(`/companies/${other.code}`, { pan: 'BAD' }, { expect: 400 });
     }
     // people of one company cannot enter or manage another
-    const anil = await login('anil');
-    await post('/auth/company', { company: other.code }, { as: anil, expect: 403 });
-    await get('/companies', { as: anil, expect: 403 });
-    const anilOther = await post('/auth/login', { username: 'anil', password: config.seedPassword, company: other.code });
-    if (anilOther.user?.company?.code !== config.company.code) { failed += 1; console.log('FAIL anil got into the second company'); }
+    await post('/auth/company', { company: other.code }, { as: usr, expect: 403 });
+    await get('/companies', { as: usr, expect: 403 });
+    const usrOther = await post('/auth/login', { username: 'user', password: config.seedPassword, company: other.code });
+    if (usrOther.user?.company?.code !== config.company.code) { failed += 1; console.log('FAIL user got into the second company'); }
     await post('/companies', { code: other.code, name: 'Again', branches: [{ name: 'Main', state: 'Kerala' }] }, { expect: 400 });
     token = first;
   }

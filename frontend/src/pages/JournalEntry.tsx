@@ -150,7 +150,7 @@ export default function JournalEntry() {
         <FieldGrid style={{ flex: '1 1 400px', gridTemplateColumns: '160px minmax(0,1fr)', gap: '12px 14px', alignItems: 'start' }}>
           <label htmlFor="je-date" style={{ ...fieldLabel, paddingTop: 8 }}>Posting Date</label>
           <div>
-            <input id="je-date" className="in" type="date" style={{ height: 36, width: 180 }} value={postingDate} aria-invalid={!postingDate || periodProblem ? true : undefined}
+            <input id="je-date" className="in" type="date" style={{ height: 32, width: 180 }} value={postingDate} aria-invalid={!postingDate || periodProblem ? true : undefined}
               onChange={(e) => { setError(null); setPostingDate(e.target.value); }} />
             {periodProblem ? <div className="field-err">{periodProblem}</div>
               : period ? <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Posting period {period.period} · {period.status}</div> : null}
@@ -158,7 +158,7 @@ export default function JournalEntry() {
           <label htmlFor="je-branch" style={{ ...fieldLabel, paddingTop: 8 }}>Branch</label>
           {session.branchLocked ? <span style={{ paddingTop: 8 }}>{session.user.branch}</span> : (
             <div>
-              <select id="je-branch" className="in" style={{ height: 36, width: 220 }} value={branch} onChange={(e) => { setError(null); setBranch(e.target.value); }}>
+              <select id="je-branch" className="in" style={{ height: 32, width: 220 }} value={branch} onChange={(e) => { setError(null); setBranch(e.target.value); }}>
                 <option value="">No branch</option>
                 {session.meta.branches.map((b) => <option key={b.code} value={b.name}>{b.name}</option>)}
               </select>
@@ -243,7 +243,7 @@ export default function JournalEntry() {
               Out of balance by {inr(Math.abs(diff), 2)}: {diff > 0 ? 'the debit side is more. Add it as a credit.' : 'the credit side is more. Add it as a debit.'}
             </div>
           ) : (
-            <div role="status" style={{ background: 'var(--accent-soft)', color: '#14532D', borderRadius: 8, padding: '10px 12px', fontWeight: 600, display: 'inline-block' }}>
+            <div role="status" style={{ background: '#E4F5E9', color: '#166534', borderRadius: 8, padding: '10px 12px', fontWeight: 600, display: 'inline-block' }}>
               Balanced: debit {inr(debit, 2)} = credit {inr(credit, 2)}
             </div>
           )}

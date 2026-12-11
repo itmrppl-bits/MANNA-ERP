@@ -29,10 +29,15 @@ In `backend/.env` set at least:
   company the seed makes. After that, change company details under Administration › Companies.
 - `DEMO_MODE=false` for real use (hides the demo hint on the sign-in screen).
 
-Sign in as `admin` with the `SEED_PASSWORD`. The seed also makes `anil`, `meera`, `ravi`
-(sales), `priya` (accounts), `deepa` (approver) and `biju` (shop floor), so you can see what
-each role may open. `npm run seed:reset` empties the main database and every company's database
-and seeds them again.
+The seed makes two sign-ins, both with the `SEED_PASSWORD`:
+
+- `admin` – every right, and the only one who can add companies;
+- `user` – the day-to-day work (sales, accounts, purchasing, stock, shop floor), without approving
+  or administration.
+
+`admin` adds every other user and company, and sets each user's role, branch and access, under
+Administration › Users & Roles and Administration › Companies. `npm run seed:reset` empties the
+main database and every company's database and seeds them again.
 
 ## Companies
 
@@ -52,9 +57,8 @@ never mix with another company's.
   off keeps its data.
 - **Users & Roles** works on the company you are in. Tick *Already has a sign-in* to give someone
   from another company a role here; they keep their password.
-- The seed makes two companies: the first (from `COMPANY_*`) with sample documents in every
-  module, and *Hitech Pretreads* with its starting setup only. `admin`, `priya` and `deepa` work
-  in both.
+- The seed makes one company (from `COMPANY_*`) with sample documents in every module. Further
+  companies are added by `admin` under Administration › Companies.
 - Back up every database whose name starts with the main database's name.
 
 A database made before companies were added has to be rebuilt with `npm run seed:reset` (this

@@ -273,7 +273,7 @@ export default function Payment({ kind }: { kind: PayKind }) {
                         <td className="r">{v.credit ? `− ${f2(v.total)}` : f2(v.total)}</td>
                         <td className="r">{v.credit ? `− ${f2(v.balance)}` : f2(v.balance)}</td>
                         <td className="r">
-                          <input className="in" inputMode="decimal" style={{ width: 140, height: 36, textAlign: 'right' }} value={text} disabled={!on || busy}
+                          <input className="in" inputMode="decimal" style={{ width: 140, height: 32, textAlign: 'right' }} value={text} disabled={!on || busy}
                             aria-label={v.credit ? `Credit to use from ${v.label}` : `Amount for ${v.label}`} aria-invalid={problem ? true : undefined}
                             onChange={(e) => setTicks((old) => ({ ...old, [keyOf(v)]: e.target.value }))} />
                           {problem && <div className="field-err" style={{ fontSize: 11, marginTop: 3 }}>{problem}</div>}
@@ -346,7 +346,7 @@ export default function Payment({ kind }: { kind: PayKind }) {
           {creditUsed > 0 && <div style={sumRow}><span style={{ color: 'var(--label)' }}>Still to {kind === 'incoming' ? 'receive' : 'pay'}</span><b className="r">{f2(toCollect)}</b></div>}
           <div style={sumRow}><span style={{ color: 'var(--label)' }}>On account</span><b className="r">{f2(Math.max(0, onAccount))}</b></div>
           <div role="status" style={{ borderRadius: 8, padding: '10px 12px', fontSize: 13, fontWeight: 600, lineHeight: 1.45,
-            ...(status.tone === 'ok' ? { background: 'var(--accent-soft)', color: '#14532D' } : status.tone === 'bad' ? { background: '#FEF2F2', color: 'var(--danger-ink)' } : { background: 'var(--line-soft)', color: 'var(--text-2)' }) }}>
+            ...(status.tone === 'ok' ? { background: '#E4F5E9', color: '#166534' } : status.tone === 'bad' ? { background: '#FEF2F2', color: 'var(--danger-ink)' } : { background: 'var(--line-soft)', color: 'var(--text-2)' }) }}>
             {status.text}
           </div>
           {formError && <ErrorBox title="Not added." error={formError} />}

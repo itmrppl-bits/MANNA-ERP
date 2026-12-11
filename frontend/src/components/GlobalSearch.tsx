@@ -91,12 +91,12 @@ function matchScreens(index: (Hit & { words: string })[], text: string): Hit[] {
 /**
  * The search box in the top bar. Finds screens of the menu (as soon as you type) and records of the
  * company you are in — items, business partners, documents, payments, job cards… (from 2 letters).
- * Ctrl+K or / jumps to it from anywhere; arrows and Enter pick a result.
+ * Ctrl+K or / jumps to it from anywhere; arrows and Enter pick a result; Escape clears, then leaves.
  */
 export default function GlobalSearch() {
+  const { pathname } = useLocation();
   const session = useSession();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<Scope>('all');
@@ -130,9 +130,11 @@ export default function GlobalSearch() {
   const hits = [...screens, ...recordHits];
 
   useEffect(() => { setActive(0); }, [q, scope]);
+
+  // opened as a dialog: the box takes the focus at once
   useEffect(() => { setOpen(false); setText(''); }, [pathname]);
 
-  // Ctrl+K anywhere, or / when not typing in a field
+  // Ctrl+K anywhere, or / when not typing in a field, jumps to the box
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName));
@@ -159,8 +161,8 @@ export default function GlobalSearch() {
   }, [active]);
 
   const go = (h: Hit) => {
-    setOpen(false);
     setText('');
+    setOpen(false);
     inputRef.current?.blur();
     navigate(h.to);
   };
@@ -169,7 +171,7 @@ export default function GlobalSearch() {
     if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((a) => (hits.length ? (a + 1) % hits.length : 0)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => (hits.length ? (a - 1 + hits.length) % hits.length : 0)); }
     else if (e.key === 'Enter') { const h = hits[active]; if (h) { e.preventDefault(); go(h); } }
-    else if (e.key === 'Escape') { if (text) setText(''); else { setOpen(false); inputRef.current?.blur(); } }
+    else if (e.key === 'Escape') { e.preventDefault(); if (text) setText(''); else { setOpen(false); inputRef.current?.blur(); } }
   };
 
   // records grouped under their kind, in the order the server sent the kinds
@@ -197,7 +199,7 @@ export default function GlobalSearch() {
           aria-controls="gs-list"
           aria-autocomplete="list"
           aria-activedescendant={showPop && hits[active] ? `gs-opt-${active}` : undefined}
-          placeholder="Search screens, items, customers, documents…"
+          placeholder="Search screens, items, partners, documents (Ctrl K)"
           autoComplete="off"
           spellCheck={false}
           value={text}
@@ -205,7 +207,6 @@ export default function GlobalSearch() {
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
         />
-        {!text && <kbd aria-hidden="true">Ctrl K</kbd>}
       </div>
 
       {showPop && (

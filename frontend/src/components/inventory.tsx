@@ -17,7 +17,7 @@ export function DocHeader({ title, tag, crumb, sap, actions }: { title: ReactNod
     <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
       <div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700 }}>{title}</h1>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>{title}</h1>
           {tag}
         </div>
         <div className="crumb">{crumb} · <SapChip>{sap}</SapChip></div>

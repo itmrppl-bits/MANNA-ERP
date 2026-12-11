@@ -15,6 +15,12 @@ const companySchema = new Schema({
   address: String,
   gstin: String,
   state: String,
+  /** printed at the foot of invoices, as on the SAP tax-invoice layout */
+  pan: String,
+  bank: { name: String, branch: String, accountNo: String, ifsc: String },
+  jurisdiction: String,
+  declaration: String,
+  invoiceTerms: String,
   active: { type: Boolean, default: true },
   createdBy: String,
 }, { timestamps: true });

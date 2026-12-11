@@ -15,7 +15,7 @@ export function Head({ title, crumb, actions, actionsStyle }: { title: ReactNode
   return (
     <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700 }}>{title}</h1>
+        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>{title}</h1>
         <div className="crumb">{crumb}</div>
       </div>
       {actions && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, ...actionsStyle }}>{actions}</div>}

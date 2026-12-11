@@ -32,7 +32,7 @@ const MOVE_STEPS = [30, 100, 200];
 
 const kpiCard = { flex: '1 1 200px', padding: '16px 20px' };
 const kpiLabel = { fontSize: 13, color: 'var(--muted)', fontWeight: 500 };
-const kpiValue = { fontSize: 24, fontWeight: 700, marginTop: 6 };
+const kpiValue = { fontSize: 20, fontWeight: 600, marginTop: 6 };
 
 /** What is in each warehouse, what is promised and on its way, and the latest stock movements. */
 export default function Stock() {
