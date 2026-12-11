@@ -81,7 +81,7 @@ export default function SignIn() {
         ) : (
         <form onSubmit={submit} noValidate style={{ width: '100%', maxWidth: 400, display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--ink)', color: '#fff', fontWeight: 700, fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>M</div>
+            <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--primary)', color: '#fff', fontWeight: 700, fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>M</div>
             <div>
               <div style={{ fontWeight: 600, fontSize: 16 }}>Manna ERP</div>
               {config?.company && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{config.company}</div>}

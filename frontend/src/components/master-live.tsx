@@ -23,7 +23,7 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
       style={{ width: 44, height: 24, borderRadius: 12, border: 0, padding: 2, cursor: disabled ? 'not-allowed' : 'pointer', display: 'flex',
-        ...(on ? { background: 'var(--link)', justifyContent: 'flex-end' } : { background: 'var(--field-edge)', justifyContent: 'flex-start' }),
+        ...(on ? { background: 'var(--primary)', justifyContent: 'flex-end' } : { background: 'var(--field-edge)', justifyContent: 'flex-start' }),
         ...(disabled ? { opacity: 0.6 } : {}) }}>
       <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,.25)' }} />
     </button>

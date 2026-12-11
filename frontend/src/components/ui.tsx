@@ -52,7 +52,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: {
         return (
           <button key={id} type="button" role="tab" aria-selected={on} onClick={() => onChange(id)}
             style={{ padding: '10px 0 8px', border: 0, background: 'transparent', font: 'inherit', fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap',
-              ...(on ? { color: 'var(--ink)', fontWeight: 600, boxShadow: 'inset 0 -2px 0 var(--ink)' } : { color: 'var(--muted)' }) }}>
+              ...(on ? { color: 'var(--ink)', fontWeight: 600, boxShadow: 'inset 0 -2px 0 var(--primary)' } : { color: 'var(--muted)' }) }}>
             {text}
           </button>
         );
@@ -266,7 +266,7 @@ export function StatusTabs<T extends string>({ tabs, value, onChange, label = 'S
         return (
           <button key={t.id} type="button" role="tab" aria-selected={on} onClick={() => onChange(t.id)}
             style={{ padding: '10px 0 8px', border: 0, background: 'transparent', font: 'inherit', fontSize: 13, cursor: 'pointer',
-              ...(on ? { color: 'var(--ink)', fontWeight: 600, borderBottom: '2px solid var(--ink)' } : { color: 'var(--muted)', borderBottom: '2px solid transparent' }) }}>
+              ...(on ? { color: 'var(--ink)', fontWeight: 600, borderBottom: '2px solid var(--primary)' } : { color: 'var(--muted)', borderBottom: '2px solid transparent' }) }}>
             {t.label}{t.count !== undefined && <> ({t.count})</>}
           </button>
         );
