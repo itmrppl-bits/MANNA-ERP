@@ -226,7 +226,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Administration',
     items: [
-      { label: 'Users & Roles', to: PATHS.Users, screen: 'users' },
+      { label: 'Users', to: PATHS.Users, screen: 'users' },
       { label: 'Audit Trail', to: PATHS.Audit, screen: 'audit' },
       { label: 'Companies', to: PATHS.Companies, screen: 'companies', platform: true },
     ],

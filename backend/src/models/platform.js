@@ -32,6 +32,11 @@ const accessSchema = new Schema({
   /** 'All branches' or one branch name of that company */
   branch: { type: String, default: 'All branches' },
   active: { type: Boolean, default: true },
+  /**
+   * This user's own screen access in this company (screen key → actions), set on the user's form.
+   * Not set: the user has exactly what the role has.
+   */
+  permissions: { type: Schema.Types.Mixed, default: undefined },
 }, { _id: false });
 
 const userSchema = new Schema({

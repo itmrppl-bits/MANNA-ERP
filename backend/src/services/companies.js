@@ -50,6 +50,10 @@ export async function companyUsers(code, { activeOnly = false } = {}) {
       return {
         id: String(u._id), name: u.name, username: u.username, role: a.role, branch: a.branch || 'All branches',
         active: a.active !== false, lastSignIn: u.lastSignIn, companies: u.access.length,
+        /** this user's own screen access, or null when it follows the role */
+        permissions: a.permissions || null,
+        /** superadmin: looks after every company; only another superadmin may change them */
+        superAdmin: !!u.platformAdmin,
       };
     })
     .filter((u) => !activeOnly || u.active);

@@ -29,14 +29,17 @@ In `backend/.env` set at least:
   company the seed makes. After that, change company details under Administration › Companies.
 - `DEMO_MODE=false` for real use (hides the demo hint on the sign-in screen).
 
-The seed makes two sign-ins, both with the `SEED_PASSWORD`:
+The seed makes three sign-ins, one per level (superadmin > admin > user), all with the `SEED_PASSWORD`:
 
-- `admin` – every right, and the only one who can add companies;
+- `superadmin` – looks after the whole group: the only one who can add companies, and the only one
+  who can change another superadmin;
+- `admin` – runs the company: adds users and sets each one's role, branch and screen access;
 - `user` – the day-to-day work (sales, accounts, purchasing, stock, shop floor), without approving
   or administration.
 
-`admin` adds every other user and company, and sets each user's role, branch and access, under
-Administration › Users & Roles and Administration › Companies. `npm run seed:reset` empties the
+Under Administration › Users, a new user gets a role; opening the user then shows every screen of
+the system with its actions (View, Add, Update, Close, Cancel, Approve, Manage), ticked as the role
+gives. Change any tick to give that user access of their own, or *Use the role's access* to go back. `npm run seed:reset` empties the
 main database and every company's database and seeds them again.
 
 ## Companies
@@ -50,15 +53,15 @@ never mix with another company's.
 - A person has **one user name and password** and a role and branch **per company**. Someone with
   several companies picks one after signing in and can switch from **Company** in the top bar.
   Someone with one company never sees the choice.
-- **Administration › Companies** (only for `admin`, the user marked `platformAdmin`) adds a
+- **Administration › Companies** (only for `superadmin`, the user marked `platformAdmin`) adds a
   company, changes what is printed on its invoices, and switches a company off. A new company
   starts with the standard roles, its branches with a main warehouse each, the chart of accounts,
   posting periods for last and this fiscal year and the two retread services. Switching a company
   off keeps its data.
-- **Users & Roles** works on the company you are in. Tick *Already has a sign-in* to give someone
+- **Users** works on the company you are in. Tick *Already has a sign-in* to give someone
   from another company a role here; they keep their password.
 - The seed makes one company (from `COMPANY_*`) with sample documents in every module. Further
-  companies are added by `admin` under Administration › Companies.
+  companies are added by `superadmin` under Administration › Companies.
 - Back up every database whose name starts with the main database's name.
 
 A database made before companies were added has to be rebuilt with `npm run seed:reset` (this

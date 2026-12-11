@@ -109,7 +109,7 @@ export default function SignIn() {
           </button>
           {config?.demo && (
             <div style={{ fontSize: 13, color: 'var(--label)', background: 'var(--ground)', borderRadius: 8, padding: '10px 12px', lineHeight: 1.5 }}>
-              Demo data: sign in as <b>admin</b> or <b>user</b> with the password set as <code>SEED_PASSWORD</code> in <code>backend/.env</code>. admin adds more users and companies, and sets each user&apos;s access, under Administration.
+              Demo data: sign in as <b>superadmin</b>, <b>admin</b> or <b>user</b> with the password set as <code>SEED_PASSWORD</code> in <code>backend/.env</code>. superadmin adds companies; admin adds users and sets each one&apos;s screen access on the user&apos;s form.
             </div>
           )}
         </form>

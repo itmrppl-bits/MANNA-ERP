@@ -30,7 +30,7 @@ Layout, colour and type are free to change.
 
 **Who sees what.** Each role has ticks per screen:
 
-- **View** shows the screen in the menu.
+- **View** shows the screen in the menu. They start from the user's role and can be changed per user on the user's form.
 - **Add, Update, Close, Cancel and Approve** show the matching buttons.
 
 A screen opened without View shows "No access". Companies is shown only to the person who looks
@@ -170,7 +170,7 @@ added.
 
 | Page | Route | What it is | On the page |
 |---|---|---|---|
-| **Users & Roles** | `/admin/users` | Who may sign in, and what each role may do. | **Users** tab: user name, name, role, branch, can sign in, last sign-in; **Add user** (new, or an existing user from another company). **Roles** tab: a grid of screens × actions (View, Add, Update, Close, Cancel, Approve) with ticks; **New role name**; **Discard changes**. |
+| **Users** | `/admin/users`, `/admin/users/:userName` | Who may sign in, at three levels: superadmin > admin > user. | List with Full Name / User name / Role / Status filters and **+ Add User** (dialog: user name, full name, role, branch, password). The user's form has tabs **User Details** (name, branch, can sign in), **Roles & Permissions** (the role, then every screen with View / Add / Update / Close / Cancel / Approve / Manage ticks, starting from the role; changing a tick gives the user access of their own; *Use the role's access* goes back) and **Password**, plus a side panel. Only a superadmin can change a superadmin. |
 | **Audit Trail** | `/admin/audit` | Every add, change, approval and sign-in. | When, who, action, what, document; filters; Export CSV, Print. |
 | **Companies** | `/admin/companies` | The group's companies, each with its own database. Shown only to the person who looks after all companies. | List (code, name, GSTIN, state, users, switched on). **Add company**. **Edit** includes the **Invoice footer**: PAN, bank (name, branch, account no., IFSC), jurisdiction, declaration, terms. |
 
@@ -274,7 +274,7 @@ flowchart LR
 Here is the setup, in order:
 
 1. **Companies:** add the company, then fill in the invoice footer.
-2. **Users & Roles:** make the roles, tick what each may do, and add users with a role and a branch.
+2. **Users:** add users with a role and a branch, then open each one to tick the screens they may use.
 3. **Posting Periods:** open the year's months.
 4. **Chart of Accounts:** set up the accounts.
 5. **Item Master Data** and **Business Partners:** add the items and partners.

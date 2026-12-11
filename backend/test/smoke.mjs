@@ -39,7 +39,8 @@ async function main() {
   await get('/dashboard', { expect: 401, as: '' });
   await post('/auth/login', { username: 'admin', password: 'not-the-password' }, { expect: 401 });
   await post('/auth/login', { username: 'nobody', password: config.seedPassword }, { expect: 401 });
-  token = await login('admin');
+  // superadmin > admin > user: the run works as superadmin, then checks what admin and user may not do
+  token = await login('superadmin');
   const me = await get('/auth/me');
   const meta = await get('/auth/meta');
   console.log(`     signed in as ${me.user?.username} (${me.user?.role}), approvals waiting ${me.approvalsWaiting}, doc types ${Object.keys(meta.docTypes || {}).length}`);
@@ -120,6 +121,30 @@ async function main() {
   await get('/docs/salesOrder', { as: usr });
   await get('/users', { as: usr, expect: 403 });
   await get('/companies', { as: usr, expect: 403 });
+
+  // admin runs the company's users but not the group: no companies, and no changing the superadmin
+  const adm = await login('admin');
+  await get('/users', { as: adm });
+  await get('/companies', { as: adm, expect: 403 });
+  const sup = (await get('/users')).users?.find((x) => x.userName === 'superadmin');
+  await put(`/users/${sup?.id}`, { branch: 'All branches' }, { as: adm, expect: 403 });
+
+  if (write) {
+    // a user's own screen access, set on their form, replaces the role's; null goes back to the role
+    const list = await get('/users');
+    const u = list.users?.find((x) => x.userName === 'user');
+    const own = { ...(u?.permissions || list.roles?.find((r) => r.name === u?.role)?.permissions || {}), users: ['View'] };
+    await put(`/users/${u?.id}`, { permissions: own });
+    await get('/users', { as: usr });
+    const after = (await get('/users')).users?.find((x) => x.userName === 'user');
+    const okOwn = !!after?.permissions?.users?.includes('View');
+    if (!okOwn) failed += 1;
+    console.log(`${okOwn ? 'ok  ' : 'FAIL'} user has access of their own: ${JSON.stringify(after?.permissions?.users)}`);
+    await put(`/users/${u?.id}`, { permissions: null });
+    await get('/users', { as: usr, expect: 403 });
+    const self = list.users?.find((x) => x.userName === 'superadmin');
+    await put(`/users/${self?.id}`, { permissions: { dash: ['View'] } }, { expect: 400 });
+  }
 
   // the printed tax invoice needs each line's HSN code and the customer's GST state code
   const anInvoice = (await get('/docs/arInvoice')).rows?.find((r) => r.docNum);

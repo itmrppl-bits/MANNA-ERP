@@ -18,7 +18,8 @@ export async function sessionOf(user, access, company) {
   return {
     id: String(user._id), username: user.username, name: user.name, role: access.role,
     branch: access.branch || 'All branches',
-    isAdmin: !!role?.isAdmin, permissions: role?.permissions || {},
+    // a user's own ticks (set on their form) replace the role's; the Administrator role always has everything
+    isAdmin: !!role?.isAdmin, permissions: (!role?.isAdmin && access.permissions) || role?.permissions || {},
     platformAdmin: !!user.platformAdmin,
     company: { code: company.code, name: company.name },
   };

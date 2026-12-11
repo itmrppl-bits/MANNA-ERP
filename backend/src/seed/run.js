@@ -496,19 +496,19 @@ async function main() {
   await Company.createIndexes();
   await User.createIndexes();
 
-  // the company, with its two sign-ins (admin and user); admin adds everyone and everything else
+  // the company, with its three sign-ins (superadmin > admin > user)
   const first = (await Company.create({ ...config.company, state: String(config.company.state || '').replace(/^\d+\s*[–-]\s*/, ''), dbName: dbNameFor(config.company.code), active: true, createdBy: 'seed' })).toObject();
   await dropCompanyDatabase(first.dbName);
   const passwordHash = await bcrypt.hash(config.seedPassword, 10);
-  await User.insertMany(data.users.map(({ role, branch, active, ...u }) => ({
-    ...u, passwordHash, platformAdmin: u.username === 'admin',
+  await User.insertMany(data.users.map(({ role, branch, active, superAdmin, ...u }) => ({
+    ...u, passwordHash, platformAdmin: !!superAdmin,
     access: [{ company: first.code, role, branch, active: active !== false }],
   })));
   await runInCompany(first, () => fillFirstCompany(first));
 
   console.log('Done.');
   console.log(`Users: ${data.users.filter((u) => u.active !== false).map((u) => u.username).join(', ')} (password: the SEED_PASSWORD in backend/.env).`);
-  console.log('Further users and companies: add them as admin under Administration › Users & Roles and › Companies.');
+  console.log('superadmin adds companies (Administration › Companies); admin adds users and sets their access (Administration › Users).');
 }
 
 main()

@@ -62,10 +62,13 @@ roles.splice(1, 0, {
 });
 
 /**
- * Two sign-ins only. The administrator adds everyone else, and every further company, from
- * Administration › Users & Roles and Administration › Companies, and sets each user's access there.
+ * Three sign-ins, one per level: superadmin > admin > user.
+ * superadmin looks after the whole group: adds companies and may change anyone.
+ * admin runs this company: adds users and sets each one's role and screen access on the user's form.
+ * user does the day-to-day work with the access admin gives.
  */
 export const users = [
+  { username: 'superadmin', name: 'Super Admin', role: 'Administrator', branch: 'All branches', superAdmin: true },
   { username: 'admin', name: 'Admin', role: 'Administrator', branch: 'All branches' },
   { username: 'user', name: 'User', role: 'User', branch: 'All branches' },
 ];

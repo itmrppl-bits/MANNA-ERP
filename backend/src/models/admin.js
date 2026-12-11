@@ -62,7 +62,7 @@ export const PERMISSION_SCREENS = [
   { key: 'appr', screen: 'Approval Requests', actions: ['View', 'Approve'] },
   { key: 'cust', screen: 'Master Data', actions: ['View', 'Add', 'Update'] },
   { key: 'rep', screen: 'Reports', actions: ['View'] },
-  { key: 'users', screen: 'Users & Roles', actions: ['View', 'Manage'] },
+  { key: 'users', screen: 'Users', actions: ['View', 'Manage'] },
   { key: 'audit', screen: 'Audit Trail', actions: ['View', 'Reset'] },
 ];
 export const PERMISSION_COLUMNS = ['View', 'Add', 'Update', 'Close', 'Cancel', 'Approve', 'Manage', 'Reset'];
