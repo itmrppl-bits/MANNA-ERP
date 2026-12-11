@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, errorText, query } from '../api';
 import { Async, EmptyState, PageHeader, Pager, TableBox, Tag, downloadCsv, useToast, type TagTone } from '../components/ui';
 import type { DocRef } from '../components/master-live';
@@ -15,7 +15,9 @@ const ACTION_TONE: Record<string, TagTone> = { Add: 'blue', Update: 'amber', App
 /** Who did what, and when. Every add, change, approval and sign-in leaves a row here. */
 export default function Audit() {
   const toast = useToast();
-  const [search, setSearch] = useState('');
+  const [params] = useSearchParams();
+  // ?q= opens the trail already searched, e.g. from a user's form
+  const [search, setSearch] = useState(params.get('q') ?? '');
   const [action, setAction] = useState('');
   const [who, setWho] = useState('');
   const [from, setFrom] = useState('');

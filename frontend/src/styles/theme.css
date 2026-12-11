@@ -231,6 +231,30 @@ textarea.in { padding: 8px 10px; height: auto; }
 }
 @media (max-width: 900px) and (prefers-reduced-motion: reduce) { .sb { transition: none; } }
 
+/* ---------- dialog (New User) and the ERPNext-style record form (UserForm.tsx) ---------- */
+.dlg-wrap { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px; }
+.dlg-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .35); }
+.dlg { position: relative; width: min(560px, 100%); background: #fff; border-radius: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, .2); display: flex; flex-direction: column; max-height: 80vh; }
+.dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 14px 20px; border-bottom: 1px solid var(--line); }
+.dlg-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.dlg-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.dlg-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); }
+
+.uf-body { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.uf-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 24px; }
+.uf-h { margin: 0; font-size: 14px; font-weight: 600; }
+.uf-p { margin: -6px 0 2px; font-size: 12px; color: var(--muted); }
+.uf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 20px; }
+.uf-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; color: var(--text-2); cursor: pointer; line-height: 1.35; }
+.uf-check input { flex: none; width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--ink); }
+.uf-check input:disabled { cursor: default; }
+.uf-note { color: var(--muted); font-size: 12px; }
+.uf-side { flex: 0 1 250px; min-width: 220px; padding: 18px; display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
+.uf-avatar { width: 80px; height: 80px; border-radius: 10px; background: var(--field); color: var(--label); font-size: 30px; font-weight: 500; display: flex; align-items: center; justify-content: center; }
+.uf-facts { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; }
+.uf-facts dt { color: var(--muted); }
+.uf-facts dd { margin: 0; }
+
 /* ---------- states, messages, pickers ---------- */
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { display: inline-block; flex: none; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--link); box-sizing: border-box; animation: spin .8s linear infinite; }

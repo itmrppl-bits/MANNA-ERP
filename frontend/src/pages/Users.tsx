@@ -1,22 +1,25 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, errorText } from '../api';
-import { Async, Banner, ErrorBox, Field, PageHeader, Segmented, TableBox, useToast } from '../components/ui';
-import { CardHead, Switch, fieldErr, mono } from '../components/master-live';
+import { Link, useNavigate } from 'react-router-dom';
+import { api, ApiError } from '../api';
+import { Async, Banner, ErrorBox, Field, PageHeader, Segmented, TableBox, Tag, useToast } from '../components/ui';
+import { CardHead, fieldErr } from '../components/master-live';
 import { fmtDateTime } from '../format';
 import { useAction, useApi } from '../hooks';
 import { useSession } from '../session';
+import { PATHS } from '../paths';
 
-interface UserRow { id: string; name: string; userName: string; role: string; branch: string; active: boolean; lastSignIn?: string; /** how many companies this person works in */ companies?: number }
-interface RoleRow { name: string; isAdmin: boolean; permissions: Record<string, string[]> }
-interface UsersResponse { users: UserRow[]; roles: RoleRow[] }
+export interface UserRow { id: string; name: string; userName: string; role: string; branch: string; active: boolean; lastSignIn?: string; /** how many companies this person works in */ companies?: number }
+export interface RoleRow { name: string; isAdmin: boolean; permissions: Record<string, string[]> }
+export interface UsersResponse { users: UserRow[]; roles: RoleRow[] }
 type Permissions = Record<string, string[]>;
 type Section = 'users' | 'roles';
 
-const ALL_BRANCHES = 'All branches';
+export const ALL_BRANCHES = 'All branches';
 
 /* ------------------------------------------------------------------ users */
 
-function AddUser({ roles, onAdded }: { roles: RoleRow[]; onAdded: () => void }) {
+/** The "New User" dialog. Saving opens the new user's full form. */
+function NewUserDialog({ roles, onClose, onAdded }: { roles: RoleRow[]; onClose: () => void; onAdded: (userName: string) => void }) {
   const session = useSession();
   const toast = useToast();
   const firstRole = (roles.find((r) => !r.isAdmin) ?? roles[0])?.name ?? '';
@@ -30,12 +33,18 @@ function AddUser({ roles, onAdded }: { roles: RoleRow[]; onAdded: () => void }) 
   const [error, setError] = useState<ApiError | null>(null);
   const fe = (field: string) => fieldErr(error, field);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const [add, busy] = useAction(async () => {
     setError(null);
-    await api.post<{ id: string }>('/users', existing ? { userName: userName.trim(), role, branch, existing: true } : { name: name.trim(), userName: userName.trim(), role, branch, password });
-    toast.ok(existing ? `${userName.trim()} can now work in ${session.user.company.name} with the password they already have.` : `User ${userName.trim()} added. They can sign in now.`);
-    setName(''); setUserName(''); setPassword('');
-    onAdded();
+    const u = userName.trim();
+    await api.post<{ id: string }>('/users', existing ? { userName: u, role, branch, existing: true } : { name: name.trim(), userName: u, role, branch, password });
+    toast.ok(existing ? `${u} can now work in ${session.user.company.name} with the password they already have.` : `User ${u} added. They can sign in now.`);
+    onAdded(u);
   }, setError);
 
   const known = !!error?.details?.field && ['name', 'userName', 'role', 'branch', 'password'].includes(error.details.field);
@@ -43,168 +52,126 @@ function AddUser({ roles, onAdded }: { roles: RoleRow[]; onAdded: () => void }) 
   const offerExisting = session.companies.length > 1 || session.user.platformAdmin || existing || !!error?.details?.existing;
 
   return (
-    <section className="card no-print" style={{ flex: '2 1 340px', padding: '20px 24px' }}>
-      <form onSubmit={(e) => { e.preventDefault(); if (ready) void add(); }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>Add user</h2>
-        {offerExisting && (
-          <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13, cursor: 'pointer' }}>
-            <input type="checkbox" checked={existing} style={{ marginTop: 2 }} onChange={(e) => { setError(null); setExisting(e.target.checked); }} />
-            <span><b>Already has a sign-in</b> in another company<br /><span style={{ color: 'var(--muted)' }}>They keep their name and password and get a role here.</span></span>
-          </label>
-        )}
-        {!existing && (
-          <Field label="Name" htmlFor="us-name" error={fe('name')}>
-            <input id="us-name" className="in" placeholder="Full name" value={name} maxLength={80} aria-invalid={fe('name') ? true : undefined} onChange={(e) => { setError(null); setName(e.target.value); }} />
-          </Field>
-        )}
-        <Field label="User name" htmlFor="us-user" error={fe('userName')} hint={existing ? 'The user name they sign in with today' : 'Small letters, digits, . - _ · 3–30 characters · cannot change later'}>
-          <input id="us-user" className="in" style={mono} placeholder="e.g. anil.k" autoComplete="off" value={userName} maxLength={30} aria-invalid={fe('userName') ? true : undefined}
-            onChange={(e) => { setError(null); setUserName(e.target.value.toLowerCase().replace(/\s/g, '')); }} />
-        </Field>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-          <Field label="Role" htmlFor="us-role" error={fe('role')} style={{ flex: '1 1 140px' }}>
-            <select id="us-role" className="in" value={role} onChange={(e) => { setError(null); setRole(e.target.value); }}>
-              {roles.map((r) => <option key={r.name} value={r.name}>{r.name}</option>)}
-            </select>
-          </Field>
-          <Field label="Branch" htmlFor="us-branch" error={fe('branch')} style={{ flex: '1 1 140px' }}>
-            <select id="us-branch" className="in" value={branch} onChange={(e) => { setError(null); setBranch(e.target.value); }}>
-              <option value={ALL_BRANCHES}>{ALL_BRANCHES}</option>
-              {session.meta.branches.map((b) => <option key={b.code} value={b.name}>{b.name}</option>)}
-            </select>
-          </Field>
+    <div className="dlg-wrap no-print">
+      <div className="dlg-backdrop" aria-hidden="true" onClick={onClose} />
+      <form className="dlg" role="dialog" aria-modal="true" aria-labelledby="nu-title" onSubmit={(e) => { e.preventDefault(); if (ready) void add(); }}>
+        <div className="dlg-head">
+          <h2 id="nu-title">New User</h2>
+          <button type="button" className="tb" aria-label="Close" onClick={onClose}>✕</button>
         </div>
-        {!existing && (
-          <Field label="Password" htmlFor="us-pass" error={fe('password')} hint="At least 4 characters. Tell the person yourself; it is not shown again.">
-            <input id="us-pass" className="in" type="password" autoComplete="new-password" value={password} maxLength={100} aria-invalid={fe('password') ? true : undefined}
-              onChange={(e) => { setError(null); setPassword(e.target.value); }} />
+        <div className="dlg-body">
+          {offerExisting && (
+            <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13, cursor: 'pointer' }}>
+              <input type="checkbox" checked={existing} style={{ marginTop: 1 }} onChange={(e) => { setError(null); setExisting(e.target.checked); }} />
+              <span>Already has a sign-in in another company<br /><span style={{ color: 'var(--muted)' }}>They keep their name and password and get a role here.</span></span>
+            </label>
+          )}
+          <Field label="User name *" htmlFor="us-user" error={fe('userName')} hint={existing ? 'The user name they sign in with today' : 'Small letters, digits, . - _ · 3–30 characters · cannot change later'}>
+            <input id="us-user" className="in" placeholder="e.g. anil.k" autoComplete="off" value={userName} maxLength={30} autoFocus aria-required="true" aria-invalid={fe('userName') ? true : undefined}
+              onChange={(e) => { setError(null); setUserName(e.target.value.toLowerCase().replace(/\s/g, '')); }} />
           </Field>
-        )}
-        <div style={{ fontSize: 12, color: 'var(--label)', background: 'var(--ground)', borderRadius: 8, padding: '10px 12px' }}>A user tied to a branch sees and writes only that branch's documents.</div>
-        {error && !known && <ErrorBox title="Not added." error={error} />}
-        <button type="submit" className="btn" style={{ justifyContent: 'center' }} disabled={busy || !ready}>{busy ? 'Adding…' : existing ? 'Give access' : 'Add user'}</button>
+          {!existing && (
+            <Field label="Full Name *" htmlFor="us-name" error={fe('name')}>
+              <input id="us-name" className="in" value={name} maxLength={80} aria-required="true" aria-invalid={fe('name') ? true : undefined} onChange={(e) => { setError(null); setName(e.target.value); }} />
+            </Field>
+          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <Field label="Role" htmlFor="us-role" error={fe('role')} style={{ flex: '1 1 160px' }}>
+              <select id="us-role" className="in" value={role} onChange={(e) => { setError(null); setRole(e.target.value); }}>
+                {roles.map((r) => <option key={r.name} value={r.name}>{r.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Branch" htmlFor="us-branch" error={fe('branch')} style={{ flex: '1 1 160px' }}>
+              <select id="us-branch" className="in" value={branch} onChange={(e) => { setError(null); setBranch(e.target.value); }}>
+                <option value={ALL_BRANCHES}>{ALL_BRANCHES}</option>
+                {session.meta.branches.map((b) => <option key={b.code} value={b.name}>{b.name}</option>)}
+              </select>
+            </Field>
+          </div>
+          {!existing && (
+            <Field label="Password *" htmlFor="us-pass" error={fe('password')} hint="At least 4 characters. Tell the person yourself; it is not shown again.">
+              <input id="us-pass" className="in" type="password" autoComplete="new-password" value={password} maxLength={100} aria-required="true" aria-invalid={fe('password') ? true : undefined}
+                onChange={(e) => { setError(null); setPassword(e.target.value); }} />
+            </Field>
+          )}
+          {error && !known && <ErrorBox title="Not added." error={error} />}
+        </div>
+        <div className="dlg-foot">
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>* needed. The full form opens after saving.</span>
+          <button type="submit" className="btn" disabled={busy || !ready}>{busy ? 'Saving…' : existing ? 'Give access' : 'Save'}</button>
+        </div>
       </form>
-    </section>
+    </div>
   );
 }
 
-function UsersTab({ users, roles, canManage, reload }: { users: UserRow[]; roles: RoleRow[]; canManage: boolean; reload: () => void }) {
+type StatusFilter = 'all' | 'active' | 'off';
+
+/** The users of this company as a list, ERPNext style: filter boxes above, one row per person. */
+function UsersTab({ users, roles }: { users: UserRow[]; roles: RoleRow[] }) {
   const session = useSession();
-  const toast = useToast();
-  const [busyId, setBusyId] = useState<string | null>(null);
-  /** what was just changed, shown until the list has been read again */
-  const [patch, setPatch] = useState<Record<string, Partial<UserRow>>>({});
-  const [pass, setPass] = useState<{ id: string; value: string; error: string | null } | null>(null);
-
-  useEffect(() => { setPatch({}); }, [users]);
-
-  async function change(u: UserRow, body: Partial<Pick<UserRow, 'role' | 'branch' | 'active'>>, done: string) {
-    if (busyId) return;
-    setBusyId(u.id);
-    setPatch((p) => ({ ...p, [u.id]: { ...p[u.id], ...body } }));
-    try {
-      await api.put<{ ok: boolean }>(`/users/${u.id}`, body);
-      toast.ok(done);
-      reload();
-    } catch (e) {
-      setPatch((p) => Object.fromEntries(Object.entries(p).filter(([id]) => id !== u.id)));
-      toast.fail(`${u.name} was not changed. ${errorText(e)}`);
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function setPassword(u: UserRow) {
-    if (busyId || !pass) return;
-    setBusyId(u.id);
-    try {
-      await api.put<{ ok: boolean }>(`/users/${u.id}`, { password: pass.value });
-      toast.ok(`New password set for ${u.userName}.`);
-      setPass(null);
-    } catch (e) {
-      setPass({ id: u.id, value: pass.value, error: errorText(e) });
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  const columns = canManage ? 7 : 6;
+  const navigate = useNavigate();
+  const [qName, setQName] = useState('');
+  const [qUser, setQUser] = useState('');
+  const [qRole, setQRole] = useState('');
+  const [qStatus, setQStatus] = useState<StatusFilter>('all');
+  const has = (text: string, q: string) => text.toLowerCase().includes(q.trim().toLowerCase());
+  const shown = users.filter((u) => has(u.name, qName) && has(u.userName, qUser) && (!qRole || u.role === qRole)
+    && (qStatus === 'all' || (qStatus === 'active' ? u.active : !u.active)));
+  const filtered = qName || qUser || qRole || qStatus !== 'all';
+  const clear = () => { setQName(''); setQUser(''); setQRole(''); setQStatus('all'); };
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 22, alignItems: 'flex-start' }}>
-      <section className="card" style={{ flex: '3 1 560px', minWidth: 0, overflow: 'hidden' }}>
+    <>
+      <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <input className="in" style={{ flex: '0 1 200px' }} placeholder="Full Name" aria-label="Filter by full name" value={qName} onChange={(e) => setQName(e.target.value)} />
+        <input className="in" style={{ flex: '0 1 180px' }} placeholder="User name" aria-label="Filter by user name" value={qUser} onChange={(e) => setQUser(e.target.value)} />
+        <select className="in" style={{ flex: '0 1 180px', color: qRole ? undefined : 'var(--muted)' }} aria-label="Filter by role" value={qRole} onChange={(e) => setQRole(e.target.value)}>
+          <option value="">Role</option>
+          {roles.map((r) => <option key={r.name} value={r.name}>{r.name}</option>)}
+        </select>
+        <select className="in" style={{ flex: '0 1 150px', color: qStatus === 'all' ? 'var(--muted)' : undefined }} aria-label="Filter by status" value={qStatus} onChange={(e) => setQStatus(e.target.value as StatusFilter)}>
+          <option value="all">Status</option><option value="active">Active</option><option value="off">Disabled</option>
+        </select>
+        {filtered && <button type="button" className="btn2" onClick={clear}>Clear filters</button>}
+      </div>
+
+      <section className="card" style={{ overflow: 'hidden' }}>
         <TableBox>
           <table>
-            <thead><tr><th>Name</th><th>User name</th><th>Role</th><th>Branch</th><th>Last sign-in</th><th>Can sign in</th>{canManage && <th className="no-print">Password</th>}</tr></thead>
+            <thead>
+              <tr>
+                <th style={{ width: '28%' }}>Full Name</th><th>Status</th><th>Role</th><th>Branch</th><th>User name</th>
+                <th className="r">{shown.length} of {users.length}</th>
+              </tr>
+            </thead>
             <tbody>
-              {users.map((row) => {
-                const u = { ...row, ...patch[row.id] };
+              {shown.map((u) => {
                 const self = u.id === session.user.id;
-                const busy = busyId === u.id;
-                const open = pass && pass.id === u.id ? pass : null;
-                return [
-                  <tr key={u.id}>
-                    <td style={{ fontWeight: 600 }}>{u.name}{self && <span style={{ fontWeight: 400, color: 'var(--muted)' }}> (you)</span>}</td>
-                    <td style={mono}>{u.userName}{(u.companies ?? 1) > 1 && <div style={{ fontFamily: 'inherit', fontSize: 11, color: 'var(--muted)' }}>also in {(u.companies ?? 1) - 1} other compan{(u.companies ?? 1) - 1 === 1 ? 'y' : 'ies'}</div>}</td>
-                    <td>
-                      {canManage ? (
-                        <select className="in" style={{ height: 34, width: 170 }} aria-label={`Role of ${u.name}`} value={u.role} disabled={self || !!busyId} title={self ? 'You cannot change your own role' : undefined}
-                          onChange={(e) => void change(row, { role: e.target.value }, `${u.name} is now ${e.target.value}.`)}>
-                          {!roles.some((r) => r.name === u.role) && <option value={u.role}>{u.role}</option>}
-                          {roles.map((r) => <option key={r.name} value={r.name}>{r.name}</option>)}
-                        </select>
-                      ) : u.role}
+                const open = () => navigate(`${PATHS.Users}/${encodeURIComponent(u.userName)}`);
+                return (
+                  <tr key={u.id} className="click" onClick={open}>
+                    <td style={{ fontWeight: 600 }}>
+                      <Link to={`${PATHS.Users}/${encodeURIComponent(u.userName)}`} onClick={(e) => e.stopPropagation()} style={{ color: 'var(--ink)', textDecoration: 'none', fontWeight: 600 }}>{u.name}</Link>
+                      {self && <span style={{ fontWeight: 400, color: 'var(--muted)' }}> (you)</span>}
                     </td>
-                    <td>
-                      {canManage ? (
-                        <select className="in" style={{ height: 34, width: 150 }} aria-label={`Branch of ${u.name}`} value={u.branch} disabled={!!busyId}
-                          onChange={(e) => void change(row, { branch: e.target.value }, `${u.name} now works in ${e.target.value}.`)}>
-                          {u.branch !== ALL_BRANCHES && !session.meta.branches.some((b) => b.name === u.branch) && <option value={u.branch}>{u.branch}</option>}
-                          <option value={ALL_BRANCHES}>{ALL_BRANCHES}</option>
-                          {session.meta.branches.map((b) => <option key={b.code} value={b.name}>{b.name}</option>)}
-                        </select>
-                      ) : u.branch}
-                    </td>
-                    <td>{u.lastSignIn ? fmtDateTime(u.lastSignIn) : <span style={{ color: 'var(--muted)' }}>Never</span>}</td>
-                    <td>
-                      <Switch on={u.active} label={`Can sign in: ${u.name}`} disabled={!canManage || self || !!busyId}
-                        onChange={(on) => void change(row, { active: on }, on ? `${u.name} can sign in again.` : `${u.name} can no longer sign in.`)} />
-                      {self && canManage && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>You cannot switch yourself off</div>}
-                    </td>
-                    {canManage && (
-                      <td className="no-print">
-                        <button type="button" className="btn2" style={{ height: 34 }} disabled={!!busyId || !!open} onClick={() => setPass({ id: u.id, value: '', error: null })}>New password</button>
-                      </td>
-                    )}
-                  </tr>,
-                  open ? (
-                    <tr key={`${u.id}-pass`} className="no-print" style={{ background: 'var(--th-bg)' }}>
-                      <td colSpan={columns} style={{ whiteSpace: 'normal' }}>
-                        <form onSubmit={(e) => { e.preventDefault(); if (open.value.length >= 4) void setPassword(row); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
-                          <div>
-                            <label className="lbl" htmlFor={`us-pw-${u.id}`}>New password for {u.name}</label>
-                            <input id={`us-pw-${u.id}`} className="in" type="password" autoComplete="new-password" style={{ height: 32, width: 240 }} value={open.value} maxLength={100} autoFocus
-                              aria-invalid={open.error ? true : undefined} onChange={(e) => setPass({ id: u.id, value: e.target.value, error: null })} />
-                          </div>
-                          <button type="submit" className="btn" style={{ height: 32 }} disabled={busy || open.value.length < 4}>{busy ? 'Saving…' : 'Set password'}</button>
-                          <button type="button" className="btn2" style={{ height: 32 }} disabled={busy} onClick={() => setPass(null)}>Cancel</button>
-                        </form>
-                        {open.error ? <div className="field-err">{open.error}</div>
-                          : <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>At least 4 characters. The old password stops working at once{(u.companies ?? 1) > 1 ? ', in every company' : ''}. Tell {u.name} the new one yourself; it is not shown again.</div>}
-                      </td>
-                    </tr>
-                  ) : null,
-                ];
+                    <td><Tag tone={u.active ? 'green' : 'gray'}>{u.active ? 'Active' : 'Disabled'}</Tag></td>
+                    <td>{u.role}</td>
+                    <td>{u.branch}</td>
+                    <td>{u.userName}{(u.companies ?? 1) > 1 && <span style={{ color: 'var(--muted)' }}> · {u.companies} companies</span>}</td>
+                    <td className="r" style={{ color: 'var(--muted)' }}>{u.lastSignIn ? `Signed in ${fmtDateTime(u.lastSignIn)}` : 'Never signed in'}</td>
+                  </tr>
+                );
               })}
+              {shown.length === 0 && (
+                <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>No user matches these filters.</td></tr>
+              )}
             </tbody>
           </table>
         </TableBox>
-        <div style={{ padding: '10px 20px', fontSize: 12, color: 'var(--muted)' }}>
-          {canManage ? 'A change of role, branch or sign-in is saved as soon as you make it.' : 'Only a role with Manage on Users & Roles can change users.'}
-        </div>
       </section>
-      {canManage && <AddUser roles={roles} onAdded={reload} />}
-    </div>
+      <div style={{ fontSize: 12, color: 'var(--muted)' }}>Click a user to open the form: details, role and branch, sign-in and password.</div>
+    </>
   );
 }
 
@@ -270,9 +237,9 @@ function RolesTab({ users, roles, canManage, reload }: { users: UserRow[]; roles
           const n = users.filter((u) => u.role === r.name).length;
           return (
             <button key={r.name} type="button" onClick={() => { setError(null); setPicked(r.name); }} aria-current={on}
-              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, width: '100%', border: 0, borderBottom: '1px solid var(--line-soft)', padding: '14px 18px', font: 'inherit', fontSize: 14, cursor: 'pointer', textAlign: 'left',
+              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, width: '100%', border: 0, borderBottom: '1px solid var(--line-soft)', padding: '11px 16px', font: 'inherit', fontSize: 13, cursor: 'pointer', textAlign: 'left',
                 ...(on ? { background: 'var(--accent-soft)', boxShadow: 'inset 0 0 0 1px var(--accent-soft-edge)' } : { background: '#fff' }) }}>
-              <span style={{ fontWeight: 600 }}>{r.name}{isDirty(r) && <span style={{ fontWeight: 400, color: '#B45309' }}> · not saved</span>}</span>
+              <span style={{ fontWeight: 600 }}>{r.name}{isDirty(r) && <span style={{ fontWeight: 400, color: 'var(--warn-ink)' }}> · not saved</span>}</span>
               <span style={{ fontSize: 12, color: 'var(--label)', whiteSpace: 'nowrap' }}>{n} {n === 1 ? 'user' : 'users'}</span>
             </button>
           );
@@ -326,7 +293,7 @@ function RolesTab({ users, roles, canManage, reload }: { users: UserRow[]; roles
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', padding: '12px 20px' }}>
           <div style={{ flex: '1 1 380px', fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
             Ticking any action also ticks View. Unticking View clears the row. Saved changes count at once; someone already signed in sees the menu change after reloading the page.
-            {!isAdmin && role.name === session.user.role && <b style={{ color: '#B45309' }}> This is your own role.</b>}
+            {!isAdmin && role.name === session.user.role && <b style={{ color: 'var(--warn-ink)' }}> This is your own role.</b>}
           </div>
           {canManage && !isAdmin && (
             <div className="no-print" style={{ display: 'flex', gap: 10 }}>
@@ -345,23 +312,29 @@ function RolesTab({ users, roles, canManage, reload }: { users: UserRow[]; roles
 /** Who may sign in, with which role and branch; and what each role may do on each screen. */
 export default function Users() {
   const session = useSession();
+  const navigate = useNavigate();
   const canManage = session.can('users', 'Manage');
   const data = useApi<UsersResponse>('/users');
   const [tab, setTab] = useState<Section>('users');
+  const [adding, setAdding] = useState(false);
 
   return (
     <>
       <PageHeader
-        title="Users & Roles"
+        title={tab === 'users' ? 'User' : 'Role Permissions'}
         crumbs={[{ label: 'Home', to: '/' }, { label: 'Administration' }, { label: 'Users & Roles' }]}
-        actions={<Segmented label="Section" value={tab} onChange={setTab} options={[['users', 'Users'], ['roles', 'Roles and permissions']]} />}
+        actions={<>
+          <Segmented label="Section" value={tab} onChange={setTab} options={[['users', 'Users'], ['roles', 'Role Permissions']]} />
+          {canManage && tab === 'users' && <button type="button" className="btn" onClick={() => setAdding(true)}>+ Add User</button>}
+        </>}
       />
       <Async state={data} label="Loading users and roles…" rows={6}>
         {(d) => (
           // both stay mounted, so ticks that are not saved yet survive a look at the other tab
           <>
-            <div style={{ display: tab === 'users' ? 'block' : 'none' }}><UsersTab users={d.users} roles={d.roles} canManage={canManage} reload={data.reload} /></div>
+            <div style={{ display: tab === 'users' ? 'flex' : 'none', flexDirection: 'column', gap: 12 }}><UsersTab users={d.users} roles={d.roles} /></div>
             <div style={{ display: tab === 'roles' ? 'block' : 'none' }}><RolesTab users={d.users} roles={d.roles} canManage={canManage} reload={data.reload} /></div>
+            {adding && <NewUserDialog roles={d.roles} onClose={() => setAdding(false)} onAdded={(u) => { setAdding(false); navigate(`${PATHS.Users}/${encodeURIComponent(u)}`); }} />}
           </>
         )}
       </Async>

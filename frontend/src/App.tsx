@@ -53,6 +53,7 @@ import Customers from './pages/Customers';
 import Items from './pages/Items';
 import Reports from './pages/Reports';
 import Users from './pages/Users';
+import UserForm from './pages/UserForm';
 import Audit from './pages/Audit';
 import Companies from './pages/Companies';
 
@@ -142,6 +143,7 @@ export default function App() {
         <Route path="/reports/:view" element={<Reports />} />
 
         <Route path={PATHS.Users} element={<Users />} />
+        <Route path={`${PATHS.Users}/:userName`} element={<UserForm />} />
         <Route path={PATHS.Audit} element={<Audit />} />
         <Route path={PATHS.Companies} element={<Companies />} />
 
