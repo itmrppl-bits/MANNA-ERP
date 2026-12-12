@@ -90,6 +90,34 @@ async function main() {
   await get('/boms/FG-ADH20');
   const pos = await get('/production-orders');
   if (pos.rows?.[0]) await get(`/production-orders/${pos.rows[0].docNum}`);
+
+  if (write) {
+    // SAP's special production order: components typed per job (a "customer tyre" from one warehouse,
+    // a material from another), completion posts a linked goods issue and goods receipt with journals
+    const whs = (await get('/warehouses')).rows?.filter((w) => w.branch === 'Kerala').map((w) => w.code) || [];
+    const [into, from] = [whs[0], whs[1] || whs[0]];
+    const sp = (await post('/production-orders', { kind: 'Special', itemCode: 'ITM-3105', plannedQty: 2, warehouse: into,
+      components: [{ itemCode: 'ITM-1001', qty: 1, warehouse: 'KL-MAIN' }, { itemCode: 'ITM-2040', qty: 0.5, warehouse: 'KL-MAIN' }] }, { expect: 201 })).order;
+    await put(`/production-orders/${sp?.docNum}/components`, { components: [{ itemCode: 'ITM-1001', qty: 1, warehouse: 'KL-MAIN' }, { itemCode: 'ITM-2040', qty: 2.8, warehouse: 'KL-MAIN' }] });
+    await post(`/production-orders/${sp?.docNum}/release`);
+    await put(`/production-orders/${sp?.docNum}/components`, { components: [] }, { expect: 400 });
+    const done = (await post(`/production-orders/${sp?.docNum}/complete`, { qty: 2 })).order;
+    const pst = done?.postings?.[0];
+    const gi = pst?.goodsIssue ? (await get(`/inventory-docs/goodsIssue/${pst.goodsIssue}`)).doc : null;
+    const gr = pst?.goodsReceipt ? (await get(`/inventory-docs/goodsReceipt/${pst.goodsReceipt}`)).doc : null;
+    const okSp = gi?.baseProduction === sp?.docNum && gr?.baseProduction === sp?.docNum && gi.lines.length === 2
+      && gi.lines.find((l) => l.itemCode === 'ITM-2040')?.qty === 5.6 && gr.lines[0].qty === 2 && Math.abs(gr.total - gi.total) < 0.01;
+    if (!okSp) failed += 1;
+    console.log(`${okSp ? 'ok  ' : 'FAIL'} special order ${sp?.docNum} (${from}→${into}): goods issue ${pst?.goodsIssue} (${gi?.lines?.map((l) => `${l.qty} ${l.itemCode}`).join(', ')}) and goods receipt ${pst?.goodsReceipt} (${gr?.lines?.[0]?.qty}) at ${gr?.total}`);
+    await post('/production-orders', { kind: 'Standard', itemCode: 'ITM-1001', plannedQty: 1, warehouse: 'KL-MAIN' }, { expect: 400 });
+    // one special order per row of an open sales order
+    const so = (await get('/docs/salesOrder?status=open')).rows?.[0];
+    if (so) {
+      const made = (await post(`/production-orders/from-sales-order/${so.docNum}`, { fromWarehouse: 'KL-MAIN', warehouse: 'KL-MAIN' }, { expect: 201 })).made || [];
+      console.log(`${made.length ? 'ok  ' : 'FAIL'} sales order ${so.docNum} → special orders ${made.join(', ')}`);
+      if (!made.length) failed += 1;
+    }
+  }
   const gl = await get('/gl-accounts');
   const sum = (gl.accounts || gl.rows || []).filter((a) => a.type === 'Active').reduce((t, a) => t + a.balance, 0);
   console.log(`     trial balance of active accounts adds to ${sum.toFixed(2)} (must be 0.00)`);

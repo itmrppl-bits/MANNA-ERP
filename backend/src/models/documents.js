@@ -139,9 +139,13 @@ const inventoryDocSchema = new Schema({
     qty: { type: Number, default: 0 },
     unitCost: { type: Number, default: 0 },
     batch: String,
+    /** set when a row is in another warehouse than the header (issues for production) */
+    warehouse: String,
     systemQty: Number, countedQty: Number, variance: Number,
   }],
   total: { type: Number, default: 0 },
+  /** the production order this goods issue / receipt was posted for */
+  baseProduction: Number,
   status: { type: String, enum: ['posted', 'cancelled'], default: 'posted' },
   createdBy: String,
 }, { timestamps: true });

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError, query } from '../api';
 import { FootNote, GridField, LinesCard, SumLine, round2, stockIn, toNum, useStockItems, useWarehouses, whOptions } from '../components/inventory-live';
-import { Banner, EmptyState, ErrorBox, FieldGrid, Loading, PageHeader, Picker, TableBox, Tag, useToast } from '../components/ui';
+import { Banner, EmptyState, ErrorBox, FieldGrid, Loading, PageHeader, Picker, Segmented, TableBox, Tag, useToast } from '../components/ui';
+import { SpecialComponents, compPayload, type CompRow } from '../components/special-components';
 import { docView } from '../docs';
 import { fmtDate, inr2, qty, todayYmd, ymd } from '../format';
 import { useAction, useApi } from '../hooks';
@@ -33,6 +34,10 @@ export default function ProductionOrderNew() {
   const whs = useWarehouses();
   const items = useStockItems();
 
+  /** Standard: from the Bill of Materials. Special: components typed for this order (SAP's special production order). */
+  const [kind, setKind] = useState<'Standard' | 'Special'>(params.get('kind') === 'Special' ? 'Special' : 'Standard');
+  const [comps, setComps] = useState<CompRow[]>([]);
+  const [fromWh, setFromWh] = useState('');
   const [itemCode, setItemCode] = useState(params.get('item') || '');
   const [plannedQty, setPlannedQty] = useState('');
   const [orderDate, setOrderDate] = useState(todayYmd());
@@ -51,7 +56,8 @@ export default function ProductionOrderNew() {
     [whs.data, session.branch],
   );
   const branchDefault = session.meta.branches.find((b) => b.name === session.branch)?.defaultWarehouse;
-  const bom = boms.data?.rows.find((b) => b.itemCode === itemCode);
+  const special = kind === 'Special';
+  const bom = special ? undefined : boms.data?.rows.find((b) => b.itemCode === itemCode);
   const chosenWh = allowed.some((w) => w.code === warehouse) ? warehouse : '';
 
   // a newly chosen product brings the warehouse of its Bill of Materials
@@ -104,8 +110,9 @@ export default function ProductionOrderNew() {
   const [add, busy] = useAction(async () => {
     setError(null);
     const res = await api.post<{ order: { docNum: number } }>('/production-orders', {
-      itemCode, plannedQty: toNum(plannedQty), warehouse: chosenWh, orderDate: orderDate || undefined, dueDate: dueDate || undefined,
+      kind, itemCode, plannedQty: toNum(plannedQty), warehouse: chosenWh, orderDate: orderDate || undefined, dueDate: dueDate || undefined,
       salesOrder: salesOrder.trim() ? toNum(salesOrder) : undefined, remarks: remarks.trim() || undefined,
+      components: special ? compPayload(comps) : undefined,
     });
     toast.ok(`Production Order ${res.order.docNum} added.`);
     navigate(productionOrder(res.order.docNum));
@@ -113,6 +120,14 @@ export default function ProductionOrderNew() {
     setError(e);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+
+  // SAP's way: one special order per sales-order row, each starting with that row's item (the customer's tyre) from a warehouse
+  const [makeAll, makingAll] = useAction(async () => {
+    setError(null);
+    const res = await api.post<{ made: number[] }>(`/production-orders/from-sales-order/${forSO}`, { fromWarehouse: fromWh || undefined, warehouse: chosenWh || undefined });
+    toast.ok(`${res.made.length} special production order${res.made.length === 1 ? '' : 's'} added: ${res.made.join(', ')}. Add the materials on each before releasing it.`);
+    navigate(res.made.length === 1 ? productionOrder(res.made[0]) : PATHS.ProductionOrders);
+  }, setError);
 
   const fieldError = (f: string) => (error?.details?.field === f ? error.message : undefined);
   const beside = !!error?.details?.field && KNOWN_FIELDS.includes(error.details.field);
@@ -145,22 +160,24 @@ export default function ProductionOrderNew() {
       </>
     );
   }
-  if (boms.data.rows.length === 0) {
+  if (boms.data.rows.length === 0 && !special) {
     return (
       <>
         <PageHeader title="Production Order" crumbs={crumbs} />
-        <Banner tone="warn" action={<Link className="btn2" to={PATHS.BOM}>Open Bill of Materials</Link>}>
-          No product has a Bill of Materials yet. Add one first; a production order is planned from it.
+        <Banner tone="warn" action={<><button type="button" className="btn" onClick={() => setKind('Special')}>Make a special order</button><Link className="btn2" to={PATHS.BOM}>Open Bill of Materials</Link></>}>
+          No product has a Bill of Materials yet. Add one, or make a special order with its components typed for the job.
         </Banner>
       </>
     );
   }
 
-  const productError = fieldError('itemCode') ?? (itemCode && !bom ? `${itemCode} has no Bill of Materials. Choose another product, or add its Bill of Materials first.` : undefined);
+  const productError = fieldError('itemCode') ?? (!special && itemCode && !bom ? `${itemCode} has no Bill of Materials. Choose another product, make a special order, or add its Bill of Materials first.` : undefined);
+  const product = items.data.rows.find((i) => i.code === itemCode);
 
   return (
     <>
-      <PageHeader title="Production Order" crumbs={crumbs} tag={<Tag tone="gray">New</Tag>} />
+      <PageHeader title="Production Order" crumbs={crumbs} tag={<Tag tone="gray">New</Tag>}
+        actions={<Segmented label="Kind of order" value={kind} onChange={(k) => { setError(null); setKind(k); }} options={[['Standard', 'Standard (Bill of Materials)'], ['Special', 'Special (components typed)']]} />} />
 
       {error && !beside && <ErrorBox title="Could not add the Production Order." error={error} />}
 
@@ -183,7 +200,7 @@ export default function ProductionOrderNew() {
                     <td className="r">{l.already ? `${qty(l.already)} ${l.uom}` : '–'}</td>
                     <td className="r">{l.toMake ? <b>{qty(l.toMake)} {l.uom}</b> : <span style={{ color: 'var(--muted)' }}>All planned</span>}</td>
                     <td className="r">
-                      {!l.hasBom ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>No Bill of Materials – bought, not made</span>
+                      {!l.hasBom && !special ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>No Bill of Materials – make it as a special order</span>
                         : itemCode === l.itemCode ? <Tag tone="green">Chosen</Tag>
                           : <button type="button" className="btn2" style={{ height: 32 }} onClick={() => pickLine(l)}>Make this</button>}
                     </td>
@@ -192,20 +209,34 @@ export default function ProductionOrderNew() {
               </tbody>
             </table>
           </TableBox>
-          {!soLines.some((l) => l.hasBom) && <FootNote>None of these items has a Bill of Materials, so none can be made here. Add a Bill of Materials under Production first.</FootNote>}
+          {!soLines.some((l) => l.hasBom) && !special && <FootNote>None of these items has a Bill of Materials. Switch to Special to make them with components typed for each job.</FootNote>}
+          {special && session.can('prod', 'Add') && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10, padding: '12px 16px', borderTop: '1px solid var(--line)' }}>
+              <div>
+                <label className="lbl" htmlFor="pfw">Take each row&apos;s item from</label>
+                <select id="pfw" className="in" style={{ width: 220 }} value={fromWh} onChange={(e) => setFromWh(e.target.value)}>
+                  <option value="">Nothing (type components later)</option>
+                  {whOptions(whs.data.rows.filter((w) => w.active !== false))}
+                </select>
+              </div>
+              <button type="button" className="btn" disabled={makingAll} onClick={() => { void makeAll(); }}>{makingAll ? 'Adding…' : 'Make a special order for every row'}</button>
+              <span style={{ fontSize: 12, color: 'var(--muted)' }}>As in SAP: one order per row, e.g. the customer&apos;s tyre from CUSTIN. Add the materials on each order, then release it.</span>
+            </div>
+          )}
         </LinesCard>
       )}
 
       <section className="card" style={{ padding: '20px 24px', display: 'flex', flexWrap: 'wrap', gap: '20px 48px' }}>
         <FieldGrid style={{ alignItems: 'start' }}>
-          <GridField label="Product" htmlFor="pp" error={productError} hint={bom ? bom.itemName : 'Only products with a Bill of Materials are listed'}>
+          <GridField label="Product" htmlFor="pp" error={productError} hint={special ? (product?.name ?? 'Any stock item, e.g. RETREADING CHARGES 155*12') : bom ? bom.itemName : 'Only products with a Bill of Materials are listed'}>
             <Picker id="pp" value={itemCode} placeholder="Type a name or number" invalid={!!productError}
-              options={boms.data.rows.map((b) => ({ value: b.itemCode, label: b.itemName, note: `${inr2(b.unitCost)} per ${b.uom}` }))} onPick={setItemCode} />
+              options={special ? items.data.rows.map((i) => ({ value: i.code, label: i.name, note: i.uom }))
+                : boms.data.rows.map((b) => ({ value: b.itemCode, label: b.itemName, note: `${inr2(b.unitCost)} per ${b.uom}` }))} onPick={setItemCode} />
           </GridField>
           <GridField label="Planned quantity" htmlFor="pq" error={fieldError('plannedQty')}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <input id="pq" className="in" style={{ height: 32, width: 140, textAlign: 'right' }} inputMode="decimal" value={plannedQty} aria-invalid={fieldError('plannedQty') ? true : undefined} onChange={(e) => setPlannedQty(e.target.value)} />
-              <span>{bom?.uom}</span>
+              <span>{bom?.uom ?? product?.uom}</span>
             </div>
           </GridField>
           <GridField label="Warehouse" htmlFor="pw" error={fieldError('warehouse')} hint="Where the finished product is received">
@@ -228,6 +259,12 @@ export default function ProductionOrderNew() {
         </FieldGrid>
       </section>
 
+      {special ? (
+        <LinesCard title="Components" note="Typed for this order">
+          <SpecialComponents rows={comps} onChange={setComps} items={items.data.rows} warehouses={whs.data.rows.filter((w) => w.active !== false)} planned={planned}
+            rowErrors={error?.details?.rows as Record<string, Record<string, string>> | undefined} />
+        </LinesCard>
+      ) : (
       <LinesCard title="Components needed"
         note={bom ? <>From the <Link to={`${PATHS.BOM}${query({ item: bom.itemCode })}`}>Bill of Materials</Link> of {bom.itemCode}</> : undefined}>
         {!bom ? (
@@ -262,6 +299,7 @@ export default function ProductionOrderNew() {
           </>
         )}
       </LinesCard>
+      )}
 
       <section className="card" style={{ padding: '20px 24px', display: 'flex', flexWrap: 'wrap', gap: '20px 48px' }}>
         <div style={{ flex: '1 1 400px' }}>
@@ -276,7 +314,7 @@ export default function ProductionOrderNew() {
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" className="btn" disabled={busy || !bom || !chosenWh} onClick={() => { void add(); }}>{busy ? 'Adding…' : 'Add'}</button>
+          <button type="button" className="btn" disabled={busy || (special ? !itemCode : !bom) || !chosenWh} onClick={() => { void add(); }}>{busy ? 'Adding…' : 'Add'}</button>
           <Link className="btn2" to={backTo}>Cancel</Link>
         </div>
         <div style={{ fontSize: 13, color: 'var(--muted)', alignSelf: 'center' }}>

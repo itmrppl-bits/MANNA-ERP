@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Difference, FootNote, InfoCard, LinesCard, RemarksCard, SumLine, round2, whLabel, type InvDoc } from '../components/inventory-live';
 import { EmptyState, ErrorBox, Loading, PageHeader, StatusTag, TableBox } from '../components/ui';
 import { invDocDef } from '../docs';
+import { productionOrder } from '../paths';
 import { fmtDate, fmtDateTime, inr2, qty } from '../format';
 import { useApi } from '../hooks';
 import { useSession } from '../session';
@@ -57,6 +58,7 @@ export default function InvDocView({ type }: { type: string }) {
 
       {doc && (() => {
         const anyBatch = doc.lines.some((l) => l.batch);
+        const anyRowWh = doc.lines.some((l) => l.warehouse && l.warehouse !== doc.warehouse);
         const differing = doc.lines.filter((l) => l.variance).length;
         return (
           <>
@@ -71,7 +73,7 @@ export default function InvDocView({ type }: { type: string }) {
               right={[
                 ['No.', <b>{doc.docNum}</b>],
                 [isCounting ? 'Count Date' : 'Posting Date', fmtDate(doc.postingDate)],
-                !!doc.reference && ['Reference', doc.reference],
+                doc.baseProduction ? ['Production Order', <Link to={productionOrder(doc.baseProduction)} style={{ fontWeight: 600 }}>{doc.baseProduction}</Link>] : (!!doc.reference && ['Reference', doc.reference]),
                 ['Added by', <>{doc.createdBy || '–'}{doc.createdAt ? <span style={{ color: 'var(--muted)' }}> · {fmtDateTime(doc.createdAt)}</span> : null}</>],
               ]}
             />
@@ -88,6 +90,7 @@ export default function InvDocView({ type }: { type: string }) {
                           : <><th scope="col" className="r">Quantity</th><th scope="col">UoM</th></>}
                         {hasValue && <><th scope="col" className="r">Unit Cost</th><th scope="col" className="r">Total</th></>}
                         {anyBatch && <th scope="col">Batch</th>}
+                        {anyRowWh && <th scope="col">Warehouse</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -107,6 +110,7 @@ export default function InvDocView({ type }: { type: string }) {
                           )}
                           {hasValue && <><td className="r">{inr2(l.unitCost)}</td><td className="r">{inr2(round2(l.qty * l.unitCost))}</td></>}
                           {anyBatch && <td>{l.batch || '–'}</td>}
+                          {anyRowWh && <td>{l.warehouse || doc.warehouse}</td>}
                         </tr>
                       ))}
                     </tbody>
@@ -115,6 +119,7 @@ export default function InvDocView({ type }: { type: string }) {
                         <tr style={{ fontWeight: 700, background: 'var(--th-bg)' }}>
                           <td /><td /><td>Total</td><td className="r" /><td /><td className="r" /><td className="r">{inr2(doc.total)}</td>
                           {anyBatch && <td />}
+                          {anyRowWh && <td />}
                         </tr>
                       </tfoot>
                     )}

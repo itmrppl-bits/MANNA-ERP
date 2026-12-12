@@ -18,6 +18,7 @@ export interface LookupItem {
 
 export interface InvLine {
   itemCode: string; description: string; uom: string; qty: number; unitCost: number; batch?: string;
+  /** set on issues for production, whose rows come from several warehouses */ warehouse?: string;
   systemQty?: number; countedQty?: number; variance?: number;
 }
 
@@ -26,6 +27,7 @@ export interface InvDoc {
   docType: string; docNum: number; branch: string; postingDate: string; warehouse: string; toWarehouse?: string;
   reason?: string; reference?: string; countedBy?: string; remarks?: string;
   lines: InvLine[]; total: number; status: string; createdBy?: string; createdAt?: string;
+  /** the production order this issue or receipt was posted for */ baseProduction?: number;
 }
 
 /** Stock items for the row pickers (any signed-in user may read them). */

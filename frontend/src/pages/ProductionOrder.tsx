@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, query } from '../api';
-import { FootNote, InfoCard, LinesCard, ProdStatusTag, RemarksCard, prodIsOpen, round2, toNum, whLabel } from '../components/inventory-live';
+import { FootNote, InfoCard, LinesCard, ProdStatusTag, RemarksCard, prodIsOpen, round2, toNum, useStockItems, useWarehouses, whLabel } from '../components/inventory-live';
+import { SpecialComponents, compPayload, type CompRow } from '../components/special-components';
 import { Banner, ConfirmBar, EmptyState, ErrorBox, Loading, PageHeader, TableBox, useToast } from '../components/ui';
-import { docNew, docView } from '../docs';
-import { daysFromToday, fmtDate, fmtDateTime, qty, todayYmd } from '../format';
+import { docNew, docView, invDocView } from '../docs';
+import { daysFromToday, fmtDate, fmtDateTime, inr2, qty, todayYmd } from '../format';
 import { useAction, useApi } from '../hooks';
 import { PATHS } from '../paths';
 import { useSession } from '../session';
@@ -18,6 +19,8 @@ interface Order {
   docNum: number; branch: string; itemCode: string; itemName: string; uom: string; plannedQty: number; completedQty: number;
   warehouse: string; status: string; orderDate: string; dueDate: string; salesOrder?: number; remarks?: string;
   components: Component[]; createdBy?: string; createdAt?: string;
+  kind?: 'Standard' | 'Special'; customer?: string; customerName?: string;
+  postings?: { qty: number; postingDate: string; goodsIssue?: number; goodsReceipt: number; cost: number }[];
 }
 
 type Action = 'release' | 'complete' | 'close' | 'cancel';
@@ -34,13 +37,26 @@ export default function ProductionOrder() {
   const [doneQty, setDoneQty] = useState('');
   const [doneDate, setDoneDate] = useState(todayYmd());
   const [error, setError] = useState<ApiError | null>(null);
+  /** a special order's typed components, while it is planned and being edited */
+  const [editing, setEditing] = useState<CompRow[] | null>(null);
+  const editable = !!order && order.kind === 'Special' && order.status === 'Planned' && session.can('prod', 'Update');
+  const stockItems = useStockItems(editable);
+  const whs = useWarehouses(editable);
+  useEffect(() => { setEditing(null); }, [order]);
+
+  const [saveComps, savingComps] = useAction(async (rows: CompRow[], o: Order) => {
+    setError(null);
+    await api.put(`/production-orders/${o.docNum}/components`, { components: compPayload(rows) });
+    toast.ok(`Components of Production Order ${o.docNum} saved.`);
+    state.reload();
+  }, setError);
 
   const [run, busy] = useAction(async (action: Action, o: Order) => {
     setError(null);
     const done = toNum(doneQty);
     await api.post<{ order: { docNum: number } }>(`/production-orders/${o.docNum}/${action}`, action === 'complete' ? { qty: done, postingDate: doneDate || undefined } : {});
     toast.ok(action === 'release' ? `Production Order ${o.docNum} released. Its components are reserved.`
-      : action === 'complete' ? `${qty(done)} ${o.uom} reported complete on Production Order ${o.docNum}. Components were taken from stock.`
+      : action === 'complete' ? `${qty(done)} ${o.uom} reported complete on Production Order ${o.docNum}. A goods issue took the components out and a goods receipt put the product in.`
         : action === 'close' ? `Production Order ${o.docNum} closed.`
           : `Production Order ${o.docNum} cancelled.`);
     setAsking(null);
@@ -148,7 +164,9 @@ export default function ProductionOrder() {
 
       <InfoCard
         left={[
-          ['Product', <b><Link to={`${PATHS.BOM}${query({ item: order.itemCode })}`} title="Open its Bill of Materials">{order.itemCode}</Link> – {order.itemName}</b>],
+          ['Product', order.kind === 'Special' ? <b>{order.itemCode} – {order.itemName}</b> : <b><Link to={`${PATHS.BOM}${query({ item: order.itemCode })}`} title="Open its Bill of Materials">{order.itemCode}</Link> – {order.itemName}</b>],
+          ['Type', order.kind === 'Special' ? 'Special: components typed for this order' : 'Standard: from the Bill of Materials'],
+          !!order.customerName && ['Customer', order.customerName],
           ['Planned quantity', `${qty(order.plannedQty)} ${order.uom}`],
           ['Completed', <><b>{qty(order.completedQty)} {order.uom}</b> ({pct}%)</>],
           ['Warehouse', whLabel(order.warehouse, warehouses)],
@@ -164,8 +182,18 @@ export default function ProductionOrder() {
         ]}
       />
 
-      <LinesCard title="Components" note="Components are taken from stock when completion is reported">
-        {order.components.length === 0 ? <EmptyState title="This order has no components" text="Its Bill of Materials had no item rows when the order was added." /> : (
+      {editable && editing && stockItems.data && whs.data ? (
+        <LinesCard title="Components" note="Typed for this order: change them, then save">
+          <SpecialComponents rows={editing} onChange={setEditing} items={stockItems.data.rows} warehouses={whs.data.rows.filter((w) => w.active !== false)} planned={order.plannedQty}
+            rowErrors={error?.details?.rows as Record<string, Record<string, string>> | undefined} />
+          <div style={{ display: 'flex', gap: 8, padding: '0 16px 14px' }}>
+            <button type="button" className="btn" disabled={savingComps} onClick={() => { void saveComps(editing, order); }}>{savingComps ? 'Saving…' : 'Save components'}</button>
+            <button type="button" className="btn2" disabled={savingComps} onClick={() => { setError(null); setEditing(null); }}>Cancel</button>
+          </div>
+        </LinesCard>
+      ) : (
+      <LinesCard title="Components" note={editable ? <button type="button" className="btn2" onClick={() => setEditing(order.components.map((c) => ({ itemCode: c.itemCode, qty: String(c.baseQty), warehouse: c.warehouse })))}>{order.components.length ? 'Change components' : 'Add components'}</button> : 'Components are taken from stock when completion is reported'}>
+        {order.components.length === 0 ? <EmptyState title="This order has no components" text={order.kind === 'Special' ? 'Add the customer’s tyre and the materials this job takes before releasing it.' : 'Its Bill of Materials had no item rows when the order was added.'} /> : (
           <TableBox>
             <table>
               <thead>
@@ -197,6 +225,28 @@ export default function ProductionOrder() {
         )}
         <FootNote>Base qty is what one {order.uom} needs. Available is what is in that warehouse now. Short by is what is missing to finish the order.</FootNote>
       </LinesCard>
+      )}
+
+      {(order.postings?.length ?? 0) > 0 && (
+        <LinesCard title="Stock postings" note="Each report of completion posted a goods issue of the components and a goods receipt of the product">
+          <TableBox>
+            <table>
+              <thead><tr><th scope="col">Date</th><th scope="col" className="r">Quantity</th><th scope="col">Goods Issue</th><th scope="col">Goods Receipt</th><th scope="col" className="r">Cost</th></tr></thead>
+              <tbody>
+                {order.postings!.map((p, i) => (
+                  <tr key={i}>
+                    <td>{fmtDate(p.postingDate)}</td>
+                    <td className="r">{qty(p.qty)} {order.uom}</td>
+                    <td>{p.goodsIssue ? <Link to={invDocView('goodsIssue', p.goodsIssue)}>Goods Issue {p.goodsIssue}</Link> : '–'}</td>
+                    <td><Link to={invDocView('goodsReceipt', p.goodsReceipt)}>Goods Receipt {p.goodsReceipt}</Link></td>
+                    <td className="r">{inr2(p.cost)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableBox>
+        </LinesCard>
+      )}
 
       <RemarksCard>
         {order.remarks || (shorts.length === 0 && <span style={{ color: 'var(--faint)' }}>None</span>)}

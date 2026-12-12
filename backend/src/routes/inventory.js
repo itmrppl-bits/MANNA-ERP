@@ -3,7 +3,7 @@ import { Batch, Bom, InventoryDoc, INVENTORY_META, Item, ProductionOrder, StockM
 import { branchScope, can, ownBranchOnly } from '../middleware/auth.js';
 import { bad, escapeRe, notFound, num, round2, toDate, wrap } from '../lib/util.js';
 import { createInventoryDoc, inventoryLabel } from '../services/inventory.js';
-import { bomUnitCost, completeProduction, createProductionOrder, endProductionOrder, releaseProductionOrder, saveBom } from '../services/production.js';
+import { bomUnitCost, completeProduction, createProductionOrder, endProductionOrder, productionOrdersFromSalesOrder, releaseProductionOrder, saveBom, setComponents } from '../services/production.js';
 import { audit } from '../services/audit.js';
 
 const router = Router();
@@ -170,6 +170,15 @@ router.get('/production-orders/:docNum', can('prod', 'View'), wrap(async (req, r
 
 router.post('/production-orders', can('prod', 'Add'), wrap(async (req, res) => {
   res.status(201).json({ order: await createProductionOrder(req.body || {}, req) });
+}));
+
+// SAP's way for a job shop: one special production order per row of a sales order
+router.post('/production-orders/from-sales-order/:soNum', can('prod', 'Add'), wrap(async (req, res) => {
+  res.status(201).json({ made: await productionOrdersFromSalesOrder(req.params.soNum, req.body || {}, req) });
+}));
+
+router.put('/production-orders/:docNum/components', can('prod', 'Update'), wrap(async (req, res) => {
+  res.json({ order: await setComponents(req.params.docNum, req.body || {}, req) });
 }));
 
 router.post('/production-orders/:docNum/:action', can('prod', 'Update'), wrap(async (req, res) => {

@@ -8,6 +8,8 @@ export const ACC = {
   bank: '110200',
   receivable: '120100',
   inventory: '130100',
+  /** production: materials issued to an order sit here until the product is received */
+  wip: '130200',
   payable: '210100',
   grni: '210200',
   outputCgst: '220310',

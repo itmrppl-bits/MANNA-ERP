@@ -1,9 +1,9 @@
-import { Bom, Document, Item, ProductionOrder, Warehouse } from '../models/index.js';
+import { Bom, Document, GLAccount, InventoryDoc, Item, ProductionOrder, Warehouse } from '../models/index.js';
 import { bad, notFound, num, qtyText, round2, toDate, today } from '../lib/util.js';
 import { nextDocNum } from './numbering.js';
 import { audit } from './audit.js';
 import { adjustCommitted, adjustOrdered, assertAvailable, moveStock, setLastCost } from './stock.js';
-import { assertPeriodOpen } from './finance.js';
+import { ACC, assertPeriodOpen, postJournal } from './finance.js';
 
 const label = (n) => `Production Order ${n}`;
 const ref = (n) => ({ kind: 'production', id: n });
@@ -49,12 +49,48 @@ export async function saveBom(input, req) {
 
 export const bomUnitCost = (bom) => round2(bom.lines.reduce((t, l) => t + l.qty * l.unitCost, 0) / (bom.quantity || 1));
 
+/**
+ * Components typed for a special order: [{ itemCode, qty (per unit of product), warehouse }].
+ * Returns the stored rows, or throws with the rows marked.
+ */
+async function typedComponents(raw, plannedQty, productCode, defaultWarehouse) {
+  const rowsIn = (Array.isArray(raw) ? raw : []).filter((l) => l && String(l.itemCode || '').trim());
+  const items = new Map((await Item.find({ code: { $in: rowsIn.map((l) => String(l.itemCode).trim()) } }).lean()).map((i) => [i.code, i]));
+  const whs = new Set((await Warehouse.find({ active: true }).select('code').lean()).map((w) => w.code));
+  const rows = {};
+  const out = rowsIn.map((r, i) => {
+    const code = String(r.itemCode).trim();
+    const item = items.get(code);
+    const errs = {};
+    if (!item) errs.itemCode = 'Item not found';
+    else if (!item.inventoryItem) errs.itemCode = 'Not a stock item';
+    const qty = num(r.qty);
+    if (!(qty > 0)) errs.qty = 'Quantity must be above 0';
+    const warehouse = String(r.warehouse || defaultWarehouse || '').trim();
+    if (!whs.has(warehouse)) errs.warehouse = 'Choose a warehouse';
+    if (code === productCode && warehouse === defaultWarehouse) errs.warehouse = 'Take the product from another warehouse than it goes into';
+    if (Object.keys(errs).length) rows[i + 1] = errs;
+    return { itemCode: code, description: item?.name || code, uom: item?.uom || '', baseQty: round2(qty), plannedQty: round2(qty * plannedQty), issuedQty: 0, warehouse };
+  });
+  if (Object.keys(rows).length) throw bad('Fix the component rows marked in red', { rows });
+  return out;
+}
+
+/**
+ * A production order. Standard: the product's Bill of Materials gives the components.
+ * Special (as SAP's special production order): no BOM; the components are typed for this order,
+ * e.g. a customer's tyre from CUSTIN and the tread rubber, gum and solution it takes.
+ */
 export async function createProductionOrder(input, req) {
-  const bom = await Bom.findOne({ itemCode: String(input.itemCode || '').trim() }).lean();
-  if (!bom) throw bad('Choose a product that has a Bill of Materials', { field: 'itemCode' });
+  const kind = input.kind === 'Special' ? 'Special' : 'Standard';
+  const code = String(input.itemCode || '').trim();
+  const bom = kind === 'Standard' ? await Bom.findOne({ itemCode: code }).lean() : null;
+  if (kind === 'Standard' && !bom) throw bad('Choose a product that has a Bill of Materials, or make a special order', { field: 'itemCode' });
+  const product = await Item.findOne({ code }).lean();
+  if (!product) throw bad('Choose the product to make', { field: 'itemCode' });
   const plannedQty = num(input.plannedQty);
   if (!(plannedQty > 0)) throw bad('Planned quantity must be above 0', { field: 'plannedQty' });
-  const whCode = input.warehouse || bom.warehouse;
+  const whCode = input.warehouse || bom?.warehouse;
   const wh = await Warehouse.findOne({ code: whCode, active: true }).lean();
   if (!wh) throw bad('Choose a warehouse', { field: 'warehouse' });
   if (req.user.branch !== 'All branches' && wh.branch !== req.user.branch) throw bad(`${wh.code} is not a ${req.user.branch} warehouse`, { field: 'warehouse' });
@@ -63,26 +99,66 @@ export async function createProductionOrder(input, req) {
   if (dueDate < orderDate) throw bad('Due date cannot be before the order date', { field: 'dueDate' });
 
   // the sales order it is made for must be a real, live one
-  let salesOrder;
+  let salesOrder; let customer; let customerName;
   if (input.salesOrder) {
     salesOrder = num(input.salesOrder);
-    const so = await Document.findOne({ docType: 'salesOrder', docNum: salesOrder }).select('status').lean();
+    const so = await Document.findOne({ docType: 'salesOrder', docNum: salesOrder }).select('status bpCode bpName').lean();
     if (!so) throw bad(`Sales Order ${salesOrder} does not exist`, { field: 'salesOrder' });
     if (so.status === 'draft' || so.status === 'cancelled') throw bad(`Sales Order ${salesOrder} is ${so.status === 'draft' ? 'still a draft' : 'cancelled'}`, { field: 'salesOrder' });
+    customer = so.bpCode; customerName = so.bpName;
   }
 
-  const docNum = await nextDocNum('productionOrder', wh.branch);
-  const order = await ProductionOrder.create({
-    docNum, branch: wh.branch, itemCode: bom.itemCode, itemName: bom.itemName, uom: bom.uom, plannedQty, warehouse: wh.code,
-    orderDate, dueDate, salesOrder, remarks: input.remarks || undefined,
-    components: bom.lines.filter((l) => l.type === 'Item').map((l) => ({
+  const components = kind === 'Special'
+    ? await typedComponents(input.components, plannedQty, code, wh.code)
+    : bom.lines.filter((l) => l.type === 'Item').map((l) => ({
       itemCode: l.itemCode, description: l.description, uom: l.uom,
       baseQty: round2(l.qty / (bom.quantity || 1)), plannedQty: round2(l.qty / (bom.quantity || 1) * plannedQty), issuedQty: 0,
       warehouse: l.warehouse || wh.code,
-    })),
+    }));
+
+  const docNum = await nextDocNum('productionOrder', wh.branch);
+  const order = await ProductionOrder.create({
+    docNum, branch: wh.branch, kind, itemCode: product.code, itemName: product.name, uom: product.uom || bom?.uom, plannedQty, warehouse: wh.code,
+    orderDate, dueDate, salesOrder, customer, customerName, remarks: input.remarks || undefined, components,
     createdBy: req.user.username,
   });
-  await audit(req, 'Add', label(docNum), `Planned ${qtyText(plannedQty)} ${bom.uom} of ${bom.itemName}${salesOrder ? ` for Sales Order ${salesOrder}` : ''}.`, ref(docNum), wh.branch);
+  await audit(req, 'Add', label(docNum), `${kind === 'Special' ? 'Special order: ' : 'Planned '}${qtyText(plannedQty)} ${order.uom} of ${order.itemName}${salesOrder ? ` for Sales Order ${salesOrder}` : ''}${kind === 'Special' ? `, ${components.length} components typed` : ''}.`, ref(docNum), wh.branch);
+  return order;
+}
+
+/**
+ * One special production order per row of a sales order (SAP: a special order per retread line),
+ * each starting with the row's item taken from `fromWarehouse` (the customer's tyre in CUSTIN).
+ * Materials are then added on each order before it is released.
+ */
+export async function productionOrdersFromSalesOrder(soNum, input, req) {
+  const so = await Document.findOne({ docType: 'salesOrder', docNum: num(soNum) }).lean();
+  if (!so) throw notFound(`Sales Order ${soNum}`);
+  if (so.status !== 'open') throw bad(`Sales Order ${so.docNum} is ${so.status}`);
+  const picked = new Set((Array.isArray(input.lines) ? input.lines : []).map((n) => num(n)));
+  const rows = so.lines.map((l, i) => ({ l, n: i + 1 })).filter(({ n }) => !picked.size || picked.has(n));
+  if (!rows.length) throw bad('Choose the rows to make');
+  const fromWarehouse = String(input.fromWarehouse || '').trim();
+  const made = [];
+  for (const { l } of rows) {
+    const order = await createProductionOrder({
+      kind: 'Special', itemCode: l.itemCode, plannedQty: l.qty, warehouse: l.warehouse || input.warehouse, salesOrder: so.docNum,
+      orderDate: input.orderDate, dueDate: so.dueDate,
+      components: fromWarehouse ? [{ itemCode: l.itemCode, qty: 1, warehouse: fromWarehouse }] : [],
+    }, req);
+    made.push(order.docNum);
+  }
+  return made;
+}
+
+/** Change the typed components of a special order while it is still planned. */
+export async function setComponents(docNum, input, req) {
+  const order = await load(docNum);
+  if (order.kind !== 'Special') throw bad('Only a special order has typed components; a standard order follows its Bill of Materials');
+  if (order.status !== 'Planned') throw bad(`${label(order.docNum)} is ${order.status.toLowerCase()}; components can change only while it is planned`);
+  order.components = await typedComponents(input.components, order.plannedQty, order.itemCode, order.warehouse);
+  await order.save();
+  await audit(req, 'Update', label(order.docNum), `Components set: ${order.components.map((c) => `${qtyText(c.baseQty)} ${c.uom} ${c.itemCode} (${c.warehouse})`).join(', ')} per ${order.uom}.`, ref(order.docNum), order.branch);
   return order;
 }
 
@@ -119,20 +195,53 @@ export async function completeProduction(docNum, input, req) {
   await assertAvailable(needs.map(({ c, qty: q }) => ({ itemCode: c.itemCode, warehouse: c.warehouse, qty: q })));
 
   const doc = label(order.docNum);
+  const anyComponent = needs.some(({ qty: q }) => q > 0);
+  const giNum = anyComponent ? await nextDocNum('goodsIssue', order.branch) : undefined;
+  const grNum = await nextDocNum('goodsReceipt', order.branch);
+  const giLabel = `Goods Issue ${giNum}`;
+  const grLabel = `Goods Receipt ${grNum}`;
+
+  // the components out, as one goods issue for this production order (each row from its own warehouse)
+  const giLines = [];
   let cost = 0;
   for (const { c, qty: q } of needs) {
+    if (!(q > 0)) continue;
     const item = await Item.findOne({ code: c.itemCode }).lean();
-    cost += (item?.lastCost || 0) * q;
-    await moveStock({ itemCode: c.itemCode, warehouse: c.warehouse, qty: -q, doc, ref: ref(order.docNum), postingDate, branch: order.branch });
+    const unitCost = num(item?.lastCost);
+    cost += unitCost * q;
+    giLines.push({ itemCode: c.itemCode, description: c.description, uom: c.uom, qty: q, unitCost, warehouse: c.warehouse });
+    await moveStock({ itemCode: c.itemCode, warehouse: c.warehouse, qty: -q, doc: giLabel, ref: { kind: 'inventory', type: 'goodsIssue', id: giNum }, postingDate, branch: order.branch });
     await adjustCommitted(c.itemCode, c.warehouse, -q);
     c.issuedQty = round2(c.issuedQty + q);
   }
-  await moveStock({ itemCode: order.itemCode, warehouse: order.warehouse, qty, doc, ref: ref(order.docNum), postingDate, branch: order.branch });
+  cost = round2(cost);
+  const unit = qty ? round2(cost / qty) : 0;
+  if (giNum) await InventoryDoc.create({
+    docType: 'goodsIssue', docNum: giNum, branch: order.branch, postingDate, warehouse: giLines[0]?.warehouse || order.warehouse,
+    reason: 'Issue for production', reference: doc, baseProduction: order.docNum, lines: giLines, total: cost, createdBy: req.user.username,
+  });
+  // the product in, as one goods receipt at the cost of what went into it
+  await moveStock({ itemCode: order.itemCode, warehouse: order.warehouse, qty, doc: grLabel, ref: { kind: 'inventory', type: 'goodsReceipt', id: grNum }, postingDate, branch: order.branch });
+  await InventoryDoc.create({
+    docType: 'goodsReceipt', docNum: grNum, branch: order.branch, postingDate, warehouse: order.warehouse,
+    reason: 'Receipt from production', reference: doc, baseProduction: order.docNum,
+    lines: [{ itemCode: order.itemCode, description: order.itemName, uom: order.uom, qty, unitCost: unit }], total: cost, createdBy: req.user.username,
+  });
   await adjustOrdered(order.itemCode, order.warehouse, -qty);
-  if (cost > 0) await setLastCost(order.itemCode, round2(cost / qty));
+  if (cost > 0) {
+    await setLastCost(order.itemCode, unit);
+    // materials into work in progress, and out of it into the finished product
+    // (a company set up before this account existed gets it on its first completion)
+    await GLAccount.updateOne({ code: ACC.wip }, { $setOnInsert: { code: ACC.wip, name: 'Work in progress (production)', level: 2, type: 'Active', balance: 0 } }, { upsert: true });
+    if (giNum) await postJournal({ postingDate, branch: order.branch, remarks: `${giLabel} - issue for ${doc}`, origin: { label: giLabel, kind: 'inventory', type: 'goodsIssue', id: giNum },
+      lines: [{ account: ACC.wip, debit: cost }, { account: ACC.inventory, credit: cost }], createdBy: req.user.username });
+    await postJournal({ postingDate, branch: order.branch, remarks: `${grLabel} - receipt from ${doc}`, origin: { label: grLabel, kind: 'inventory', type: 'goodsReceipt', id: grNum },
+      lines: [{ account: ACC.inventory, debit: cost }, { account: ACC.wip, credit: cost }], createdBy: req.user.username });
+  }
   order.completedQty = round2(order.completedQty + qty);
+  order.postings.push({ qty, postingDate, goodsIssue: giNum, goodsReceipt: grNum, cost });
   await order.save();
-  await audit(req, 'Update', doc, `Completed ${qtyText(qty)} ${order.uom} (${qtyText(order.completedQty)} of ${qtyText(order.plannedQty)}). Components issued.`, ref(order.docNum), order.branch);
+  await audit(req, 'Update', doc, `Completed ${qtyText(qty)} ${order.uom} (${qtyText(order.completedQty)} of ${qtyText(order.plannedQty)}). ${giNum ? `${giLabel} issued the components, ` : ''}${grLabel} received the product.`, ref(order.docNum), order.branch);
   return order;
 }
 

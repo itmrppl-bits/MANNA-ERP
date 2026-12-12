@@ -310,7 +310,10 @@ export default function DocView({ type }: { type: string }) {
                   {canRefund && <button type="button" className="btn" disabled={refunding} onClick={() => setRefunding(true)}>Refund</button>}
                   <CopyMenu targets={[
                     ...copyTargets.map((t) => ({ label: `Copy to ${t.label}`, to: docCopy(t.type, type, doc.docNum) })),
-                    ...(canProduce ? [{ label: 'Copy to Production Order', to: `${PATHS.ProductionOrder}?salesOrder=${doc.docNum}`, note: 'Make the items that have a Bill of Materials' }] : []),
+                    ...(canProduce ? [
+                      { label: 'Copy to Production Order', to: `${PATHS.ProductionOrder}?salesOrder=${doc.docNum}`, note: 'Make the items that have a Bill of Materials' },
+                      { label: 'Copy to Special Production Orders', to: `${PATHS.ProductionOrder}?salesOrder=${doc.docNum}&kind=Special`, note: 'One order per row, components typed per job (as in SAP)' },
+                    ] : []),
                   ]} />
                 </>
               )}

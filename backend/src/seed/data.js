@@ -188,6 +188,7 @@ export const glAccounts = [
   acct('110300', 'HDFC Bank – Surat', 2),
   acct('120100', 'Accounts Receivable', 2),
   acct('130100', 'Inventory – Trading goods', 2),
+  acct('130200', 'Work in progress (production)', 2),
   title('2', 'Liabilities', 0),
   title('21', 'Current liabilities', 1),
   acct('210100', 'Accounts Payable', 2),

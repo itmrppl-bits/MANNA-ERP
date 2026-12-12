@@ -37,6 +37,10 @@ const productionOrderSchema = new Schema({
   orderDate: Date,
   dueDate: Date,
   salesOrder: Number,
+  /** Standard: components from the product's Bill of Materials. Special: components typed for this order (SAP's special production order). */
+  kind: { type: String, enum: ['Standard', 'Special'], default: 'Standard' },
+  customer: String,
+  customerName: String,
   remarks: String,
   components: [{
     _id: false,
@@ -45,6 +49,8 @@ const productionOrderSchema = new Schema({
     issuedQty: { type: Number, default: 0 },
     warehouse: String,
   }],
+  /** each report of completion: the goods issue of the components and the goods receipt of the product it posted */
+  postings: [{ _id: false, qty: Number, postingDate: Date, goodsIssue: Number, goodsReceipt: Number, cost: Number }],
   createdBy: String,
 }, { timestamps: true });
 
