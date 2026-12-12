@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, ApiError, query } from '../api';
 import { Async, EmptyState, ErrorBox, Field, Loading, PageHeader, TableBox, Tag, downloadCsv, useToast } from '../components/ui';
@@ -291,7 +291,8 @@ export default function Items() {
 
   const filters = { q, group, active: inactive ? '' : 'true' };
   const list = useApi<{ rows: Item[] }>(`/items${query(filters)}`);
-  const sel = wanted || list.data?.rows[0]?.code || '';
+  // an item opens in a pop-up when it is clicked; nothing is open until then
+  const sel = wanted;
   const detail = useApi<{ item: Item }>(sel && mode !== 'add' ? `/items/${encodeURIComponent(sel)}` : null);
   const vendorList = useApi<{ rows: Vendor[] }>('/lookup/partners?type=vendor');
   const vendors = vendorList.data?.rows ?? [];
@@ -304,6 +305,21 @@ export default function Items() {
     setParams(next, { replace: true });
     setMode('view');
   };
+
+  const close = () => {
+    const next = new URLSearchParams(params);
+    next.delete('item');
+    setParams(next, { replace: true });
+    setMode('view');
+  };
+  const popupOpen = mode === 'add' || !!sel;
+  useEffect(() => {
+    if (!popupOpen) return undefined;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [popupOpen, params]);
 
   const exportCsv = () => {
     if (!list.data) return;
@@ -377,6 +393,11 @@ export default function Items() {
           </Async>
         </section>
 
+        {popupOpen && (
+        <div className="dlg-wrap no-print">
+          <div className="dlg-backdrop" aria-hidden="true" onClick={close} />
+          <div className="dlg item-dlg" role="dialog" aria-modal="true" aria-label={mode === 'add' ? 'Add an item' : `Item ${sel}`}>
+            <button type="button" className="tb item-dlg-close" aria-label="Close" onClick={close}>✕</button>
         {mode === 'add' ? (
           <ItemForm key="new" item={null} vendors={vendors} onCancel={() => setMode('view')}
             onDone={(code) => { pick(code); list.reload(); }} />
@@ -393,6 +414,9 @@ export default function Items() {
               ? <ErrorBox error={detail.error} onRetry={detail.error.status === 404 || detail.error.status === 403 ? undefined : detail.reload} />
               : <Loading label="Loading the item…" bare />}
           </section>
+        )}
+          </div>
+        </div>
         )}
       </div>
     </>
