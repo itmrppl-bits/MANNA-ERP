@@ -8,7 +8,7 @@ import { useAction, useApi } from '../hooks';
 import { PATHS, journalEntry } from '../paths';
 import { useSession } from '../session';
 
-interface Row { key: number; account: string; debit: string; credit: string }
+interface Row { key: number; account: string; debit: string; credit: string; vehicle?: string }
 type RowErrors = Record<string, string>;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -47,6 +47,7 @@ export default function JournalEntry() {
   const navigate = useNavigate();
   const accounts = useApi<GlAccountsResponse>('/gl-accounts');
   const periods = useApi<PostingPeriodsResponse>('/posting-periods');
+  const vehicles = useApi<{ rows: { number: string; name?: string; active: boolean }[] }>('/vehicles');
 
   const [postingDate, setPostingDate] = useState(todayYmd());
   const [branch, setBranch] = useState(session.branch === 'All branches' ? '' : session.branch);
@@ -101,7 +102,7 @@ export default function JournalEntry() {
     setError(null);
     const res = await api.post<{ entry: JournalEntryDoc }>('/journal-entries', {
       postingDate, remarks: remarks.trim(), branch: branch || undefined,
-      lines: filled.map((r) => ({ account: r.account, debit: parseAmount(r.debit) ?? 0, credit: parseAmount(r.credit) ?? 0 })),
+      lines: filled.map((r) => ({ account: r.account, debit: parseAmount(r.debit) ?? 0, credit: parseAmount(r.credit) ?? 0, vehicle: r.vehicle || undefined })),
     });
     toast.ok(`Journal Entry ${res.entry.number} added.`);
     navigate(journalEntry(res.entry.number));
@@ -180,7 +181,7 @@ export default function JournalEntry() {
         <CardHead title="Lines" note="Debit must equal credit" />
         <table style={{ fontSize: 13 }}>
           <thead>
-            <tr><th scope="col">#</th><th scope="col">G/L account</th><th scope="col">Name</th><th scope="col" className="r">Debit (₹)</th><th scope="col" className="r">Credit (₹)</th><th aria-label="Remove" /></tr>
+            <tr><th scope="col">#</th><th scope="col">G/L account</th><th scope="col">Name</th><th scope="col">Vehicle</th><th scope="col" className="r">Debit (₹)</th><th scope="col" className="r">Credit (₹)</th><th aria-label="Remove" /></tr>
           </thead>
           <tbody>
             {rows.map((r, i) => {
@@ -204,6 +205,12 @@ export default function JournalEntry() {
                     {r.account ? <b>{accountName.get(r.account) ?? '–'}</b>
                       : <span style={{ color: 'var(--faint)' }}>{i === 0 ? 'Type an account code or part of its name.' : ''}</span>}
                   </td>
+                  <td style={top}>
+                    <select className="in" style={{ ...cell, width: 140 }} aria-label={`Row ${num} vehicle`} value={r.vehicle ?? ''} onChange={(e) => setRow(r.key, { vehicle: e.target.value })}>
+                      <option value="">–</option>
+                      {(vehicles.data?.rows ?? []).filter((v) => v.active || v.number === r.vehicle).map((v) => <option key={v.number} value={v.number}>{v.number}{v.name ? ` · ${v.name}` : ''}</option>)}
+                    </select>
+                  </td>
                   <td className="r" style={top}>
                     <input className="in" style={{ ...cell, width: 130, textAlign: 'right' }} inputMode="decimal" placeholder="0.00" value={r.debit} aria-label={`Row ${num} debit`}
                       aria-invalid={errs.debit ? true : undefined} onChange={(e) => setRow(r.key, e.target.value.trim() ? { debit: e.target.value, credit: '' } : { debit: e.target.value })} />
@@ -223,7 +230,7 @@ export default function JournalEntry() {
           </tbody>
           <tfoot>
             <tr style={{ fontWeight: 700, background: 'var(--th-bg)' }}>
-              <td></td><td></td><td>Total</td><td className="r">{amount(debit, 2)}</td><td className="r">{amount(credit, 2)}</td><td></td>
+              <td></td><td></td><td>Total</td><td></td><td className="r">{amount(debit, 2)}</td><td className="r">{amount(credit, 2)}</td><td></td>
             </tr>
           </tfoot>
         </table>

@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { BusinessPartner, GLAccount, JournalEntry, PERIOD_STATUSES, PostingPeriod } from '../models/index.js';
+import { BusinessPartner, GLAccount, JournalEntry, PERIOD_STATUSES, PostingPeriod, Vehicle } from '../models/index.js';
 import { branchScope, can, ownBranchOnly } from '../middleware/auth.js';
 import { bad, notFound, num, round2, toDate, today, wrap } from '../lib/util.js';
-import { assertPeriodOpen, postJournal } from '../services/finance.js';
+import { ACC, assertPeriodOpen, postJournal } from '../services/finance.js';
 import { audit } from '../services/audit.js';
 
 const router = Router();
@@ -78,6 +78,11 @@ router.post('/journal-entries', can('fin', 'Add'), wrap(async (req, res) => {
       if (!bp) throw bad(`Row ${i + 1}: partner ${l.bpCode} not found`);
       extra = { bpCode: bp.code, bpName: bp.name };
     }
+    if (l.vehicle) {
+      const v = await Vehicle.findOne({ number: String(l.vehicle).trim().toUpperCase() }).lean();
+      if (!v) throw bad(`Row ${i + 1}: vehicle ${l.vehicle} not found`);
+      extra.vehicle = v.number;
+    }
     lines.push({ account: String(l.account || '').trim(), debit, credit, ...extra });
   }
   const je = await postJournal({
@@ -124,6 +129,115 @@ router.post('/posting-periods', can('fin', 'Manage'), wrap(async (req, res) => {
   const p = await PostingPeriod.create({ period, from, to, status: 'Unlocked', note: req.body?.note || '', fiscalYear: `FY ${y}-${String((y + 1) % 100).padStart(2, '0')}` });
   await audit(req, 'Add', `Posting period ${p.period}`, 'Added, unlocked.', { kind: 'period', id: p.period });
   res.status(201).json({ period: p });
+}));
+
+/* --------------------------------------------------------------- vehicles */
+
+const vehicleNo = (v) => String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+
+router.get('/vehicles', can('fin', 'View'), wrap(async (_req, res) => {
+  res.json({ rows: await Vehicle.find({}).sort({ active: -1, number: 1 }).lean() });
+}));
+
+router.post('/vehicles', can('fin', 'Manage'), wrap(async (req, res) => {
+  const b = req.body || {};
+  const number = vehicleNo(b.number);
+  if (!/^[A-Z0-9-]{4,15}$/.test(number)) throw bad('Type the vehicle number, e.g. KL40N6936', { field: 'number' });
+  if (await Vehicle.exists({ number })) throw bad(`Vehicle ${number} is already there`, { field: 'number' });
+  const v = await Vehicle.create({ number, name: String(b.name || '').trim() || undefined, fuelType: b.fuelType || 'Diesel', branch: b.branch || undefined, notes: b.notes || undefined });
+  await audit(req, 'Add', `Vehicle ${number}`, `${v.name || 'Vehicle'} added (${v.fuelType}).`, { kind: 'vehicle', id: number });
+  res.status(201).json({ vehicle: v });
+}));
+
+router.put('/vehicles/:number', can('fin', 'Manage'), wrap(async (req, res) => {
+  const v = await Vehicle.findOne({ number: vehicleNo(req.params.number) });
+  if (!v) throw notFound(`Vehicle ${req.params.number}`);
+  const b = req.body || {};
+  if (b.name !== undefined) v.name = String(b.name).trim() || undefined;
+  if (b.fuelType !== undefined) v.fuelType = b.fuelType;
+  if (b.active !== undefined) v.active = !!b.active;
+  if (b.notes !== undefined) v.notes = String(b.notes).trim() || undefined;
+  await v.save();
+  await audit(req, 'Update', `Vehicle ${v.number}`, `${v.active ? 'Active' : 'Switched off'}${v.name ? `, ${v.name}` : ''}.`, { kind: 'vehicle', id: v.number });
+  res.json({ vehicle: v });
+}));
+
+/**
+ * Fuel Entry (SAP: the manual journal "Fuel for <vehicle> <litres> @ <rate>" with the vehicle as profit centre):
+ * the fuel account is debited, tagged to the vehicle, against cash, bank or a vendor (a pump on credit).
+ */
+router.post('/fuel-entries', can('fin', 'Add'), wrap(async (req, res) => {
+  const b = req.body || {};
+  const v = await Vehicle.findOne({ number: vehicleNo(b.vehicle) }).lean();
+  if (!v) throw bad('Choose the vehicle', { field: 'vehicle' });
+  if (!v.active) throw bad(`Vehicle ${v.number} is switched off`, { field: 'vehicle' });
+  const litres = round2(num(b.litres));
+  const rate = round2(num(b.rate));
+  if (!(litres > 0)) throw bad('Type the litres', { field: 'litres' });
+  if (!(rate > 0)) throw bad('Type the rate per litre', { field: 'rate' });
+  const amount = b.amount !== undefined && b.amount !== '' ? round2(num(b.amount)) : round2(litres * rate);
+  if (!(amount > 0)) throw bad('The amount must be above 0', { field: 'amount' });
+  const postingDate = toDate(b.postingDate, 'Date') || today();
+  await assertPeriodOpen(postingDate, 'other');
+  const branch = req.user.branch !== 'All branches' ? req.user.branch : (b.branch || v.branch || undefined);
+  const expense = String(b.account || ACC.fuel).trim();
+  // a company set up before the fuel account existed gets it on its first fuel entry
+  if (expense === ACC.fuel) await GLAccount.updateOne({ code: ACC.fuel }, { $setOnInsert: { code: ACC.fuel, name: 'Fuel – vehicles', level: 2, type: 'Active', balance: 0 } }, { upsert: true });
+  const paidFrom = String(b.paidFrom || '').trim();
+  if (!paidFrom) throw bad('Choose what it was paid from', { field: 'paidFrom' });
+  const credit = { account: paidFrom, credit: amount };
+  if (b.bpCode) {
+    const bp = await BusinessPartner.findOne({ code: b.bpCode }).lean();
+    if (!bp) throw bad(`Vendor ${b.bpCode} not found`, { field: 'bpCode' });
+    Object.assign(credit, { account: ACC.payable, bpCode: bp.code, bpName: bp.name });
+  }
+  const odometer = b.odometer !== undefined && b.odometer !== '' ? num(b.odometer) : undefined;
+  const remarks = `Fuel for ${v.name ? `${v.name} ` : ''}${v.number} ${litres} L @ ${rate}${odometer ? `, odometer ${odometer}` : ''}${b.remarks ? ` – ${String(b.remarks).trim()}` : ''}`;
+  const je = await postJournal({
+    postingDate, dueDate: postingDate, branch, remarks, origin: { label: 'Fuel Entry', kind: 'fuel', id: v.number },
+    lines: [{ account: expense, debit: amount, vehicle: v.number }, credit], createdBy: req.user.username, manual: true,
+  });
+  je.fuel = { vehicle: v.number, litres, rate, odometer };
+  await je.save();
+  await audit(req, 'Add', `Journal Entry ${je.number}`, remarks, { kind: 'je', id: je.number }, branch);
+  res.status(201).json({ entry: je });
+}));
+
+router.get('/fuel-entries', can('fin', 'View'), wrap(async (req, res) => {
+  const f = { 'fuel.vehicle': { $exists: true } };
+  const scope = branchScope(req);
+  if (scope) f.branch = scope;
+  if (req.query.vehicle) f['fuel.vehicle'] = vehicleNo(req.query.vehicle);
+  res.json({ rows: await JournalEntry.find(f).sort({ postingDate: -1, number: -1 }).limit(200).lean() });
+}));
+
+/** What each vehicle cost in a period: every journal row tagged to it, by account, and the litres of fuel. */
+router.get('/reports/vehicle-costs', can('fin', 'View'), wrap(async (req, res) => {
+  const from = toDate(req.query.from, 'From');
+  const to = toDate(req.query.to, 'To');
+  // one line of the entry carries a vehicle (a plain $ne: null would also look at the untagged lines)
+  const f = { lines: { $elemMatch: { vehicle: { $exists: true, $nin: [null, ''] } } } };
+  const scope = branchScope(req);
+  if (scope) f.branch = scope;
+  if (from || to) f.postingDate = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) };
+  const entries = await JournalEntry.find(f).lean();
+  const by = new Map();
+  for (const je of entries) {
+    for (const l of je.lines) {
+      if (!l.vehicle) continue;
+      const v = by.get(l.vehicle) || { vehicle: l.vehicle, total: 0, litres: 0, entries: 0, accounts: {} };
+      const amt = round2((l.debit || 0) - (l.credit || 0));
+      v.total = round2(v.total + amt);
+      v.accounts[l.name || l.account] = round2((v.accounts[l.name || l.account] || 0) + amt);
+      v.entries += 1;
+      by.set(l.vehicle, v);
+    }
+    if (je.fuel?.vehicle && by.has(je.fuel.vehicle)) by.get(je.fuel.vehicle).litres = round2(by.get(je.fuel.vehicle).litres + (je.fuel.litres || 0));
+  }
+  const vehicles = new Map((await Vehicle.find({}).lean()).map((x) => [x.number, x]));
+  const rows = [...by.values()].map((r) => ({ ...r, name: vehicles.get(r.vehicle)?.name, perLitre: r.litres ? round2((r.accounts['Fuel – vehicles'] ?? 0) / r.litres) : null }))
+    .sort((a, b) => b.total - a.total);
+  res.json({ rows, total: round2(rows.reduce((t, r) => t + r.total, 0)) });
 }));
 
 export default router;

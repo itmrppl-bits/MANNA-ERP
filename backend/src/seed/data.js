@@ -67,6 +67,12 @@ roles.splice(1, 0, {
  * admin runs this company: adds users and sets each one's role and screen access on the user's form.
  * user does the day-to-day work with the access admin gives.
  */
+/** Company vehicles; their fuel and running costs are tagged to them (SAP: vehicle numbers as profit centres). */
+export const vehicles = [
+  { number: 'KL40N6936', name: 'Dost pick-up', fuelType: 'Diesel', branch: 'Kerala' },
+  { number: 'KL17T6443', name: 'Delivery van', fuelType: 'Diesel', branch: 'Kerala' },
+];
+
 export const users = [
   { username: 'superadmin', name: 'Super Admin', role: 'Administrator', branch: 'All branches', superAdmin: true },
   { username: 'admin', name: 'Admin', role: 'Administrator', branch: 'All branches' },
@@ -213,6 +219,8 @@ export const glAccounts = [
   acct('520100', 'Salaries and wages', 2),
   acct('520200', 'Freight outward', 2),
   acct('520300', 'Electricity – curing chambers', 2),
+  acct('520400', 'Fuel – vehicles', 2),
+  acct('520500', 'Vehicle repairs and maintenance', 2),
   acct('590100', 'Rounding off', 2),
 ];
 

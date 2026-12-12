@@ -72,7 +72,7 @@ export default function JournalEntryView() {
         <TableBox>
           <table>
             <thead>
-              <tr><th scope="col">#</th><th scope="col">G/L account / BP</th><th scope="col">Name</th><th scope="col" className="r">Debit (₹)</th><th scope="col" className="r">Credit (₹)</th></tr>
+              <tr><th scope="col">#</th><th scope="col">G/L account / BP</th><th scope="col">Name</th><th scope="col">Vehicle</th><th scope="col" className="r">Debit (₹)</th><th scope="col" className="r">Credit (₹)</th></tr>
             </thead>
             <tbody>
               {je.lines.map((l, i) => (
@@ -90,6 +90,7 @@ export default function JournalEntryView() {
                     <b>{l.name || '–'}</b>
                     {l.bpName && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{l.bpName}</div>}
                   </td>
+                  <td>{l.vehicle || ''}</td>
                   <td className="r">{l.debit ? amount(l.debit, 2) : ''}</td>
                   <td className="r">{l.credit ? amount(l.credit, 2) : ''}</td>
                 </tr>
@@ -97,7 +98,7 @@ export default function JournalEntryView() {
             </tbody>
             <tfoot>
               <tr style={{ fontWeight: 700, background: 'var(--th-bg)' }}>
-                <td></td><td></td><td>Total</td><td className="r">{amount(debit, 2)}</td><td className="r">{amount(credit, 2)}</td>
+                <td></td><td></td><td>Total</td><td></td><td className="r">{amount(debit, 2)}</td><td className="r">{amount(credit, 2)}</td>
               </tr>
             </tfoot>
           </table>

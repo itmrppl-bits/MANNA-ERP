@@ -24,6 +24,8 @@ export const ACC = {
   purchases: '510200',
   writeOff: '510400',
   rounding: '590100',
+  /** the default account of a Fuel Entry */
+  fuel: '520400',
 };
 
 export const salesAccount = (branch) => (branch === 'Gujarat' ? ACC.salesGujarat : ACC.salesKerala);

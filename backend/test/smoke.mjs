@@ -131,6 +131,20 @@ async function main() {
     const okGr = grDoc?.status === 'draft' && grDoc?.approval === 'rejected' && (await stockOf('ITM-1001')) === after;
     if (!okGr) failed += 1;
     console.log(`${okGr ? 'ok  ' : 'FAIL'} goods receipt ${grDraft?.docNum} rejected: still a draft, stock unchanged`);
+    // vehicle fuel: a fuel entry posts Fuel – vehicles tagged to the vehicle; a manual row can be tagged too
+    await get('/vehicles');
+    await post('/vehicles', { number: 'kl 40 m 0002', name: 'Smoke van' }, { expect: 201 });
+    await post('/vehicles', { number: 'KL40M0002' }, { expect: 400 });
+    const fe = (await post('/fuel-entries', { vehicle: 'KL40M0002', litres: 40, rate: 95.5, paidFrom: '110100', odometer: 12345 }, { expect: 201 })).entry;
+    await post('/fuel-entries', { vehicle: 'KL40M0002', litres: 0, rate: 95, paidFrom: '110100' }, { expect: 400 });
+    await post('/journal-entries', { lines: [{ account: '520500', debit: 1200, vehicle: 'KL40M0002' }, { account: '110100', credit: 1200 }] }, { expect: 201 });
+    await post('/journal-entries', { lines: [{ account: '520500', debit: 10, vehicle: 'NOPE999' }, { account: '110100', credit: 10 }] }, { expect: 400 });
+    const vcAll = await get('/reports/vehicle-costs');
+    const vc = vcAll.rows?.find((r) => r.vehicle === 'KL40M0002');
+    if (!vc) console.log('     vehicle-costs answer:', JSON.stringify(vcAll).slice(0, 300), 'fuel JE lines:', JSON.stringify(fe?.lines));
+    const okFuel = fe?.total === 3820 && fe?.lines?.[0]?.vehicle === 'KL40M0002' && vc?.litres === 40 && vc?.total === 5020 && vc?.perLitre === 95.5;
+    if (!okFuel) failed += 1;
+    console.log(`${okFuel ? 'ok  ' : 'FAIL'} fuel entry JE ${fe?.number} ₹${fe?.total}; vehicle costs KL40M0002 ₹${vc?.total}, ${vc?.litres} L at ₹${vc?.perLitre}/L`);
     // one special order per row of an open sales order
     const so = (await get('/docs/salesOrder?status=open')).rows?.[0];
     if (so) {

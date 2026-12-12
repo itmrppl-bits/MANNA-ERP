@@ -58,6 +58,7 @@ export const PATHS = {
   JournalEntries: '/financials/journal-entries',
   JournalEntry: '/financials/journal-entries/new',
   PostingPeriods: '/financials/posting-periods',
+  Vehicles: '/financials/vehicles',
 
   // Master data
   BusinessPartners: '/master/business-partners',
@@ -209,6 +210,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Chart of Accounts', to: PATHS.GLAccounts, screen: 'fin' },
       { label: 'Journal Entries', to: PATHS.JournalEntries, screen: 'fin' },
       { label: 'Posting Periods', to: PATHS.PostingPeriods, screen: 'fin' },
+      { label: 'Vehicles & Fuel', to: PATHS.Vehicles, screen: 'fin' },
     ],
   },
   {

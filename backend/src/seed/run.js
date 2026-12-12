@@ -13,8 +13,7 @@ import bcrypt from 'bcryptjs';
 import { config } from '../config.js';
 import {
   Approval, AuditLog, Company, Batch, Branch, BusinessPartner, Counter, CuringBatch, Document, GLAccount, InventoryDoc, Item, JobCard,
-  JournalEntry, Payment, PostingPeriod, RetreadOrder, Role, StockMove, User, Warehouse,
-} from '../models/index.js';
+  JournalEntry, Payment, PostingPeriod, RetreadOrder, Role, StockMove, User, Warehouse, Vehicle } from '../models/index.js';
 import { addDays, round2, today, ymd } from '../lib/util.js';
 import { sessionOf } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
@@ -43,6 +42,7 @@ async function insertMasters() {
   await BusinessPartner.insertMany(data.partners);
   await Item.insertMany(data.items);
   await GLAccount.insertMany(data.glAccounts);
+  await Vehicle.insertMany(data.vehicles);
   await Counter.insertMany(Object.entries(data.counters).map(([_id, seq]) => ({ _id, seq })));
   await Batch.insertMany(data.batches.map(({ mfgAgo, receivedAgo, expiresIn, ...b }) => ({
     ...b, mfgDate: ago(mfgAgo), receivedDate: ago(receivedAgo), expiryDate: expiresIn ? addDays(T, expiresIn) : undefined,

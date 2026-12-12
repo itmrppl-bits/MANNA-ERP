@@ -71,7 +71,7 @@ export interface GlAccountsResponse { rows: GlAccount[]; asAt: string }
 /** What a journal entry or an audit row points to; docs.ts refPath() turns it into a link. */
 export interface DocRef { label?: string; kind?: string; type?: string; id?: string | number }
 
-export interface JournalLine { account: string; name?: string; bpCode?: string; bpName?: string; debit: number; credit: number }
+export interface JournalLine { account: string; name?: string; bpCode?: string; bpName?: string; vehicle?: string; debit: number; credit: number }
 export interface JournalEntryDoc {
   number: number; branch?: string; postingDate: string; dueDate?: string; remarks?: string;
   origin?: DocRef | null; manual: boolean; lines: JournalLine[]; total: number; createdBy?: string; createdAt?: string;

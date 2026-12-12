@@ -26,11 +26,25 @@ const journalEntrySchema = new Schema({
     _id: false,
     account: String, name: String,
     bpCode: String, bpName: String,
+    /** the vehicle this row's cost or income belongs to (SAP: a vehicle number as profit centre) */
+    vehicle: String,
     debit: { type: Number, default: 0 },
     credit: { type: Number, default: 0 },
   }],
   total: Number,
+  /** set on an entry made by a Fuel Entry */
+  fuel: { _id: false, vehicle: String, litres: Number, rate: Number, odometer: Number },
   createdBy: String,
+}, { timestamps: true });
+
+/** A company vehicle: costs (fuel above all) are tagged to it on journal lines. */
+const vehicleSchema = new Schema({
+  number: { type: String, required: true, unique: true },
+  name: String,
+  fuelType: { type: String, enum: ['Diesel', 'Petrol', 'CNG', 'Electric'], default: 'Diesel' },
+  branch: String,
+  active: { type: Boolean, default: true },
+  notes: String,
 }, { timestamps: true });
 
 export const PERIOD_STATUSES = ['Unlocked', 'Locked except sales', 'Locked', 'Closed'];
@@ -47,3 +61,4 @@ const postingPeriodSchema = new Schema({
 export const GLAccount = model('GLAccount', glAccountSchema);
 export const JournalEntry = model('JournalEntry', journalEntrySchema);
 export const PostingPeriod = model('PostingPeriod', postingPeriodSchema);
+export const Vehicle = model('Vehicle', vehicleSchema);
