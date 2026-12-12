@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { BusinessPartner, GLAccount, JournalEntry, PERIOD_STATUSES, PostingPeriod, Vehicle } from '../models/index.js';
+import { BusinessPartner, GLAccount, JournalEntry, PERIOD_STATUSES, PostingPeriod, Vehicle, FixedAsset, ASSET_CLASSES } from '../models/index.js';
 import { branchScope, can, ownBranchOnly } from '../middleware/auth.js';
 import { bad, notFound, num, round2, toDate, today, wrap } from '../lib/util.js';
 import { ACC, assertPeriodOpen, postJournal } from '../services/finance.js';
 import { audit } from '../services/audit.js';
+import { bookValue, createAsset, disposeAsset, monthlyDep, runDepreciation } from '../services/assets.js';
 
 const router = Router();
 
@@ -238,6 +239,41 @@ router.get('/reports/vehicle-costs', can('fin', 'View'), wrap(async (req, res) =
   const rows = [...by.values()].map((r) => ({ ...r, name: vehicles.get(r.vehicle)?.name, perLitre: r.litres ? round2((r.accounts['Fuel – vehicles'] ?? 0) / r.litres) : null }))
     .sort((a, b) => b.total - a.total);
   res.json({ rows, total: round2(rows.reduce((t, r) => t + r.total, 0)) });
+}));
+
+/* ----------------------------------------------------------- fixed assets */
+
+const assetRow = (a) => ({ ...a, bookValue: bookValue(a), totalDep: round2((a.openingDep || 0) + (a.accDep || 0)), nextMonthDep: a.status === 'Active' ? monthlyDep(a) : 0 });
+
+router.get('/fixed-assets', can('fin', 'View'), wrap(async (req, res) => {
+  const f = {};
+  const scope = branchScope(req);
+  if (scope) f.branch = scope;
+  if (req.query.status && req.query.status !== 'all') f.status = req.query.status;
+  const rows = (await FixedAsset.find(f).sort({ code: 1 }).lean()).map(assetRow);
+  res.json({ rows, classes: ASSET_CLASSES });
+}));
+
+router.get('/fixed-assets/:code', can('fin', 'View'), wrap(async (req, res) => {
+  const a = await FixedAsset.findOne({ code: req.params.code }).lean();
+  if (!a) throw notFound(`Fixed Asset ${req.params.code}`);
+  res.json({ asset: assetRow(a) });
+}));
+
+router.post('/fixed-assets', can('fin', 'Add'), wrap(async (req, res) => {
+  res.status(201).json({ asset: await createAsset(req.body || {}, req) });
+}));
+
+router.post('/fixed-assets/:code/dispose', can('fin', 'Manage'), wrap(async (req, res) => {
+  res.json({ asset: await disposeAsset(req.params.code, req.body || {}, req) });
+}));
+
+/** Depreciation up to a month: ?upTo=2026-12 previews; POST posts it. */
+router.get('/depreciation', can('fin', 'View'), wrap(async (req, res) => {
+  res.json(await runDepreciation(req.query.upTo, { post: false }, req));
+}));
+router.post('/depreciation', can('fin', 'Manage'), wrap(async (req, res) => {
+  res.json(await runDepreciation(req.body?.upTo, { post: true }, req));
 }));
 
 export default router;

@@ -195,6 +195,9 @@ export const glAccounts = [
   acct('120100', 'Accounts Receivable', 2),
   acct('130100', 'Inventory – Trading goods', 2),
   acct('130200', 'Work in progress (production)', 2),
+  title('15', 'Fixed assets', 1),
+  acct('150100', 'Fixed assets – cost', 2),
+  acct('159100', 'Accumulated depreciation', 2),
   title('2', 'Liabilities', 0),
   title('21', 'Current liabilities', 1),
   acct('210100', 'Accounts Payable', 2),
@@ -221,6 +224,8 @@ export const glAccounts = [
   acct('520300', 'Electricity – curing chambers', 2),
   acct('520400', 'Fuel – vehicles', 2),
   acct('520500', 'Vehicle repairs and maintenance', 2),
+  acct('530100', 'Depreciation', 2),
+  acct('530200', 'Loss or gain on sale of assets', 2),
   acct('590100', 'Rounding off', 2),
 ];
 

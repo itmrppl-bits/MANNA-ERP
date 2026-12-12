@@ -26,6 +26,11 @@ export const ACC = {
   rounding: '590100',
   /** the default account of a Fuel Entry */
   fuel: '520400',
+  /** fixed assets: cost, accumulated depreciation, the depreciation expense, loss or gain on sale */
+  assetCost: '150100',
+  accDep: '159100',
+  depreciation: '530100',
+  disposal: '530200',
 };
 
 export const salesAccount = (branch) => (branch === 'Gujarat' ? ACC.salesGujarat : ACC.salesKerala);

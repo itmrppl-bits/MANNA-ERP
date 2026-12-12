@@ -145,6 +145,22 @@ async function main() {
     const okFuel = fe?.total === 3820 && fe?.lines?.[0]?.vehicle === 'KL40M0002' && vc?.litres === 40 && vc?.total === 5020 && vc?.perLitre === 95.5;
     if (!okFuel) failed += 1;
     console.log(`${okFuel ? 'ok  ' : 'FAIL'} fuel entry JE ${fe?.number} ₹${fe?.total}; vehicle costs KL40M0002 ₹${vc?.total}, ${vc?.litres} L at ₹${vc?.perLitre}/L`);
+    // fixed assets: register, monthly straight-line depreciation (one journal a month), then sale with a gain or loss
+    const now = new Date();
+    const inUse = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
+    const thisMonth = now.toISOString().slice(0, 7);
+    const fa = (await post('/fixed-assets', { name: 'Smoke curing press', assetClass: 'Plant and machinery', purchaseDate: inUse, cost: 120000, method: 'SLM', rate: 12, paidFrom: '110200' }, { expect: 201 })).asset;
+    await post('/fixed-assets', { name: 'Bad', cost: 100, rate: 0, purchaseDate: inUse }, { expect: 400 });
+    const prev = await get(`/depreciation?upTo=${thisMonth}`);
+    const mine = prev.plan?.flatMap((p) => p.rows).filter((r) => r.code === fa?.code) || [];
+    await post('/depreciation', { upTo: thisMonth });
+    const again = await get(`/depreciation?upTo=${thisMonth}`);
+    const faAfter = (await get(`/fixed-assets/${fa?.code}`)).asset;
+    const sold = (await post(`/fixed-assets/${fa?.code}/dispose`, { proceeds: 100000, paidTo: '110200' })).asset;
+    const okFa = mine.length === 1 && mine.every((r) => r.amount === 1200) && faAfter?.accDep === 1200 && faAfter?.bookValue === 118800
+      && !again.plan?.some((p) => p.rows.some((r) => r.code === fa?.code)) && sold?.status === 'Disposed' && sold?.disposal?.gainLoss === -18800 && !!fa?.purchaseJournal;
+    if (!okFa) failed += 1;
+    console.log(`${okFa ? 'ok  ' : 'FAIL'} fixed asset ${fa?.code}: ${mine.length} months × ₹${mine[0]?.amount}, book value ₹${faAfter?.bookValue}; sold for ₹1,00,000, ${sold?.disposal?.gainLoss < 0 ? 'loss' : 'gain'} ₹${Math.abs(sold?.disposal?.gainLoss ?? 0)}`);
     // one special order per row of an open sales order
     const so = (await get('/docs/salesOrder?status=open')).rows?.[0];
     if (so) {

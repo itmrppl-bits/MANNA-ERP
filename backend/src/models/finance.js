@@ -47,6 +47,44 @@ const vehicleSchema = new Schema({
   notes: String,
 }, { timestamps: true });
 
+export const ASSET_CLASSES = ['Land and buildings', 'Plant and machinery', 'Vehicles', 'Furniture and fittings', 'Computers', 'Office equipment', 'Other'];
+
+/**
+ * A fixed asset: what it cost, how it is written down (straight line on cost, or written-down value),
+ * and each month's depreciation posted against it.
+ */
+const fixedAssetSchema = new Schema({
+  code: { type: String, required: true, unique: true },
+  name: { type: String, required: true },
+  assetClass: { type: String, enum: ASSET_CLASSES, default: 'Other' },
+  branch: String,
+  location: String,
+  /** a vehicle of Vehicles & Fuel, when the asset is one */
+  vehicle: String,
+  serialNo: String,
+  vendor: String,
+  purchaseDate: { type: Date, required: true },
+  /** depreciation starts with the month of this date */
+  inUseDate: Date,
+  cost: { type: Number, required: true },
+  salvage: { type: Number, default: 0 },
+  /** SLM: straight line on cost; WDV: written-down value (Indian Companies Act / IT Act style) */
+  method: { type: String, enum: ['SLM', 'WDV'], default: 'SLM' },
+  /** yearly rate in % */
+  rate: { type: Number, required: true },
+  /** depreciation posted before this system (opening) */
+  openingDep: { type: Number, default: 0 },
+  accDep: { type: Number, default: 0 },
+  /** the last month depreciated, as yyyy-mm */
+  depreciatedTo: String,
+  history: [{ _id: false, month: String, amount: Number, journal: Number }],
+  status: { type: String, enum: ['Active', 'Disposed'], default: 'Active' },
+  disposal: { _id: false, date: Date, proceeds: Number, gainLoss: Number, journal: Number },
+  purchaseJournal: Number,
+  notes: String,
+  createdBy: String,
+}, { timestamps: true });
+
 export const PERIOD_STATUSES = ['Unlocked', 'Locked except sales', 'Locked', 'Closed'];
 
 const postingPeriodSchema = new Schema({
@@ -62,3 +100,4 @@ export const GLAccount = model('GLAccount', glAccountSchema);
 export const JournalEntry = model('JournalEntry', journalEntrySchema);
 export const PostingPeriod = model('PostingPeriod', postingPeriodSchema);
 export const Vehicle = model('Vehicle', vehicleSchema);
+export const FixedAsset = model('FixedAsset', fixedAssetSchema);

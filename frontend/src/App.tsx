@@ -43,6 +43,7 @@ import ProductionOrder from './pages/ProductionOrder';
 
 import GLAccounts from './pages/GLAccounts';
 import Vehicles from './pages/Vehicles';
+import FixedAssets from './pages/FixedAssets';
 import JournalEntries from './pages/JournalEntries';
 import JournalEntry from './pages/JournalEntry';
 import JournalEntryView from './pages/JournalEntryView';
@@ -130,6 +131,7 @@ export default function App() {
 
         <Route path={PATHS.GLAccounts} element={<GLAccounts />} />
         <Route path={PATHS.Vehicles} element={<Vehicles />} />
+        <Route path={PATHS.FixedAssets} element={<FixedAssets />} />
         <Route path={PATHS.JournalEntries} element={<JournalEntries />} />
         <Route path={PATHS.JournalEntry} element={<JournalEntry />} />
         <Route path={`${PATHS.JournalEntries}/:number`} element={<JournalEntryView />} />
