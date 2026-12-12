@@ -5,7 +5,7 @@ import { Banner, ErrorBox, FieldGrid, fieldLabel, Loading, PageHeader, Picker, T
 import { SumRow, TotalRow } from '../components/sales-core';
 import { docDef, docList, docView } from '../docs';
 import { addDaysYmd, fmtDate, inr, inr2, qty as fmtQty, todayYmd } from '../format';
-import { useApi, useDebounced } from '../hooks';
+import { useAction, useApi, useDebounced } from '../hooks';
 import { businessPartner } from '../paths';
 import { useSession } from '../session';
 
@@ -78,6 +78,12 @@ export default function DocForm({ type }: { type: string }) {
   const [tab, setTab] = useState<Section>('contents');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  // a lead's quotation copied to an order: turn the lead into a customer here, as SAP asks to
+  const [makeCustomer, converting] = useAction(async (code: string) => {
+    await api.put(`/business-partners/${encodeURIComponent(code)}`, { type: 'customer' });
+    toast.ok(`${code} is now a customer. Press Add again.`);
+    setError(null);
+  }, setError);
   const [copyError, setCopyError] = useState<string | null>(null);
   const [copying, setCopying] = useState(!!from);
 
@@ -312,6 +318,11 @@ export default function DocForm({ type }: { type: string }) {
               {bp && session.can('cust', 'View') && <Link className="tb" to={businessPartner(bp.code)} aria-label={`Open ${bp.name}`} style={{ width: 36, height: 32, border: '1px solid var(--field-edge)', flex: 'none' }}>→</Link>}
             </div>
             {fieldError('bpCode') && <div className="field-err">{fieldError('bpCode')}</div>}
+            {error?.details?.lead && session.can('cust', 'Update') && (
+              <button type="button" className="btn2" style={{ marginTop: 6 }} disabled={converting} onClick={() => { void makeCustomer(String(error.details?.lead)); }}>
+                {converting ? 'Making customer…' : `Make ${error.details.lead} a customer`}
+              </button>
+            )}
           </div>
           <span style={fieldLabel}>Name</span><span style={{ fontWeight: 600 }}>{bp?.name ?? '–'}</span>
           {isSales ? (

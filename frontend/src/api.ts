@@ -14,6 +14,8 @@ export interface ApiDetails {
   early?: boolean;
   /** the user name already signs in to another company */
   existing?: boolean;
+  /** the partner is a lead: its code, so the form can offer to make it a customer */
+  lead?: string;
 }
 
 export class ApiError extends Error {

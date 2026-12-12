@@ -161,6 +161,12 @@ async function main() {
       && !again.plan?.some((p) => p.rows.some((r) => r.code === fa?.code)) && sold?.status === 'Disposed' && sold?.disposal?.gainLoss === -18800 && !!fa?.purchaseJournal;
     if (!okFa) failed += 1;
     console.log(`${okFa ? 'ok  ' : 'FAIL'} fixed asset ${fa?.code}: ${mine.length} months × ₹${mine[0]?.amount}, book value ₹${faAfter?.bookValue}; sold for ₹1,00,000, ${sold?.disposal?.gainLoss < 0 ? 'loss' : 'gain'} ₹${Math.abs(sold?.disposal?.gainLoss ?? 0)}`);
+    // a lead's quotation: a sales order for the lead is refused with the lead's code, so the form can offer "Make customer"
+    const leadQ = (await post('/docs/quotation', { bpCode: 'L40003', lines: [{ itemCode: 'ITM-3105', qty: 1, price: 900 }] }, { expect: 201 })).doc;
+    const leadErr = await post('/docs/salesOrder', { bpCode: 'L40003', lines: [{ itemCode: 'ITM-3105', qty: 1, price: 900 }] }, { expect: 400 });
+    const okLead = !!leadQ && leadErr?.details?.lead === 'L40003';
+    if (!okLead) failed += 1;
+    console.log(`${okLead ? 'ok  ' : 'FAIL'} lead quotation ${leadQ?.docNum}; order for the lead refused with lead ${leadErr?.details?.lead}`);
     // one special order per row of an open sales order
     const so = (await get('/docs/salesOrder?status=open')).rows?.[0];
     if (so) {

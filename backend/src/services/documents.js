@@ -61,6 +61,8 @@ async function build(type, input, user) {
   if (!bp) throw bad(`Choose a ${partnerWord}`, { field: 'bpCode' });
   if (!bp.active) throw bad(`${bp.code} – ${bp.name} is switched off. Switch it on under Business Partners first.`, { field: 'bpCode' });
   if (bp.type !== partnerWord && !(type === 'quotation' && bp.type === 'lead')) {
+    // a lead's quotation becomes an order once the lead is made a customer (the form offers it)
+    if (bp.type === 'lead' && partnerWord === 'customer') throw bad(`${bp.code} – ${bp.name} is a lead. Make it a customer to go on.`, { field: 'bpCode', lead: bp.code });
     throw bad(`${bp.code} – ${bp.name} is not a ${partnerWord}`, { field: 'bpCode' });
   }
 

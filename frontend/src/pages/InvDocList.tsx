@@ -7,6 +7,7 @@ import { invDocDef, invDocView } from '../docs';
 import { fmtDate, inr, inr2, qty } from '../format';
 import { useApi } from '../hooks';
 import { useSession } from '../session';
+import ReceiptFromProduction from '../components/ReceiptFromProduction';
 
 /** The server sends at most this many documents, newest first. */
 const SERVER_LIMIT = 500;
@@ -18,6 +19,7 @@ export default function InvDocList({ type }: { type: string }) {
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [fromProduction, setFromProduction] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
 
@@ -28,8 +30,10 @@ export default function InvDocList({ type }: { type: string }) {
   const hasValue = type === 'goodsReceipt' || type === 'goodsIssue';
   const dateLabel = isCounting ? 'Count date' : 'Posting date';
   // the column that says what the document was for
-  const about = type === 'goodsIssue' ? { label: 'Reason', of: (d: InvDoc) => d.reason }
-    : type === 'goodsReceipt' ? { label: 'Reference', of: (d: InvDoc) => d.reference }
+  // a receipt or issue for production says so (SAP: Receipt from Production / Issue for Production)
+  const fromProd = (d: InvDoc) => (d.baseProduction ? `${type === 'goodsReceipt' ? 'Receipt from' : 'Issue for'} Production Order ${d.baseProduction}` : undefined);
+  const about = type === 'goodsIssue' ? { label: 'Reason', of: (d: InvDoc) => fromProd(d) ?? d.reason }
+    : type === 'goodsReceipt' ? { label: 'Reference', of: (d: InvDoc) => fromProd(d) ?? d.reference }
       : isCounting ? { label: 'Counted by', of: (d: InvDoc) => d.countedBy }
         : { label: 'Remarks', of: (d: InvDoc) => d.remarks };
 
@@ -63,6 +67,7 @@ export default function InvDocList({ type }: { type: string }) {
         actions={<>
           <button className="btn2" type="button" disabled={!list.data} onClick={exportCsv}>Export CSV</button>
           <button className="btn2" type="button" onClick={() => window.print()}>Print</button>
+          {type === 'goodsReceipt' && session.can('prod', 'Update') && <button className="btn2" type="button" onClick={() => setFromProduction(true)}>+ Receipt from Production</button>}
           {addButton}
         </>}
       />
@@ -141,6 +146,7 @@ export default function InvDocList({ type }: { type: string }) {
 
         {list.data && <Pager page={page} limit={limit} total={rows.length} onPage={setPage} onLimit={setLimit} />}
       </section>
+          {fromProduction && <ReceiptFromProduction onClose={() => setFromProduction(false)} />}
     </>
   );
 }
