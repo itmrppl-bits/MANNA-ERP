@@ -93,7 +93,7 @@ router.get('/approvals', can('appr', 'View'), wrap(async (req, res) => {
   const all = await Approval.find({ ...f, status: { $ne: 'withdrawn' } }).sort({ createdAt: -1 }).limit(300).lean();
   res.json({
     rows: all.map((a) => ({
-      id: String(a._id), kind: a.kind, doc: a.doc, docType: a.docType, docNum: a.docNum, customer: a.customer, amount: a.amount,
+      id: String(a._id), kind: a.kind, inventory: !!a.inventory, doc: a.doc, docType: a.docType, docNum: a.docNum, customer: a.customer, amount: a.amount,
       template: a.template, by: a.by, byRole: a.byRole, when: a.createdAt, mine: a.by === req.user.username, status: a.status,
       why: a.why, reason: a.reason, remark: a.remark, decidedBy: a.decidedBy, decidedAt: a.decidedAt, branch: a.branch,
     })),

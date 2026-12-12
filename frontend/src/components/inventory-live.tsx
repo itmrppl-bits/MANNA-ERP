@@ -28,6 +28,7 @@ export interface InvDoc {
   reason?: string; reference?: string; countedBy?: string; remarks?: string;
   lines: InvLine[]; total: number; status: string; createdBy?: string; createdAt?: string;
   /** the production order this issue or receipt was posted for */ baseProduction?: number;
+  /** a draft sent for approval ("Approve = Yes") */ approval?: string;
 }
 
 /** Stock items for the row pickers (any signed-in user may read them). */

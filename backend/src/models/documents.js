@@ -146,7 +146,9 @@ const inventoryDocSchema = new Schema({
   total: { type: Number, default: 0 },
   /** the production order this goods issue / receipt was posted for */
   baseProduction: Number,
-  status: { type: String, enum: ['posted', 'cancelled'], default: 'posted' },
+  /** draft: sent for approval ("Approve = Yes", as SAP's GI / GR approval), nothing posted yet */
+  status: { type: String, enum: ['draft', 'posted', 'cancelled'], default: 'posted' },
+  approval: { type: String, enum: ['none', 'pending', 'approved', 'rejected'], default: 'none' },
   createdBy: String,
 }, { timestamps: true });
 inventoryDocSchema.index({ docType: 1, docNum: 1 }, { unique: true });

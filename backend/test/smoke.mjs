@@ -110,6 +110,27 @@ async function main() {
     if (!okSp) failed += 1;
     console.log(`${okSp ? 'ok  ' : 'FAIL'} special order ${sp?.docNum} (${from}→${into}): goods issue ${pst?.goodsIssue} (${gi?.lines?.map((l) => `${l.qty} ${l.itemCode}`).join(', ')}) and goods receipt ${pst?.goodsReceipt} (${gr?.lines?.[0]?.qty}) at ${gr?.total}`);
     await post('/production-orders', { kind: 'Standard', itemCode: 'ITM-1001', plannedQty: 1, warehouse: 'KL-MAIN' }, { expect: 400 });
+    // "Approve = Yes" on a goods issue / receipt: a draft that moves stock only when approved (SAP's GI / GR approval)
+    const stockOf = async (code) => (await get(`/items/${code}`)).item?.stock?.find((x) => x.warehouse === 'KL-MAIN')?.inStock;
+    const before = await stockOf('ITM-1001');
+    const giDraft = (await post('/inventory-docs/goodsIssue', { warehouse: 'KL-MAIN', reason: 'Smoke approval', sendForApproval: true, lines: [{ itemCode: 'ITM-1001', qty: 3 }] }, { expect: 201 })).doc;
+    const midway = await stockOf('ITM-1001');
+    const reqs = (await get('/approvals')).rows || [];
+    const giReq = reqs.find((r) => r.inventory && r.docType === 'goodsIssue' && r.docNum === giDraft?.docNum);
+    await post(`/approvals/${giReq?.id}/approve`, {});
+    const after = await stockOf('ITM-1001');
+    const giDoc = (await get(`/inventory-docs/goodsIssue/${giDraft?.docNum}`)).doc;
+    const okGi = giDraft?.status === 'draft' && midway === before && after === before - 3 && giDoc?.status === 'posted' && giDoc?.approval === 'approved';
+    if (!okGi) failed += 1;
+    console.log(`${okGi ? 'ok  ' : 'FAIL'} goods issue ${giDraft?.docNum} sent for approval: stock ${before} → ${midway} as draft → ${after} once approved`);
+    const grDraft = (await post('/inventory-docs/goodsReceipt', { warehouse: 'KL-MAIN', sendForApproval: true, lines: [{ itemCode: 'ITM-1001', qty: 5 }] }, { expect: 201 })).doc;
+    const grReq = ((await get('/approvals')).rows || []).find((r) => r.inventory && r.docType === 'goodsReceipt' && r.docNum === grDraft?.docNum);
+    await post(`/approvals/${grReq?.id}/reject`, {}, { expect: 400 });
+    await post(`/approvals/${grReq?.id}/reject`, { text: 'Wrong quantity' });
+    const grDoc = (await get(`/inventory-docs/goodsReceipt/${grDraft?.docNum}`)).doc;
+    const okGr = grDoc?.status === 'draft' && grDoc?.approval === 'rejected' && (await stockOf('ITM-1001')) === after;
+    if (!okGr) failed += 1;
+    console.log(`${okGr ? 'ok  ' : 'FAIL'} goods receipt ${grDraft?.docNum} rejected: still a draft, stock unchanged`);
     // one special order per row of an open sales order
     const so = (await get('/docs/salesOrder?status=open')).rows?.[0];
     if (so) {

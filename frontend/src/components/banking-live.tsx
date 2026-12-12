@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { DOCS, docView } from '../docs';
+import { DOCS, docView, INV_DOCS, invDocView } from '../docs';
 import { PATHS } from '../paths';
 import { useSession } from '../session';
 
@@ -72,6 +72,10 @@ export function DocLink({ docType, docNum, children, style }: { docType: string;
   const session = useSession();
   const def = DOCS.find((d) => d.type === docType);
   const text = children ?? docLabelOf(docType, docNum);
+  // a goods issue / receipt (e.g. one waiting for approval)
+  if (!def && INV_DOCS.some((d) => d.type === docType)) {
+    return session.can('stock', 'View') ? <Link to={invDocView(docType, docNum)} style={style}>{text}</Link> : <span style={style}>{text}</span>;
+  }
   if (!def || !session.can(def.screen, 'View')) return <span style={style}>{text}</span>;
   return <Link to={docView(docType, docNum)} style={style}>{text}</Link>;
 }

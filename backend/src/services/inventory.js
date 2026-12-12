@@ -1,4 +1,4 @@
-import { Batch, Branch, InventoryDoc, INVENTORY_META, Item, Warehouse } from '../models/index.js';
+import { Approval, Batch, Branch, InventoryDoc, INVENTORY_META, Item, Warehouse } from '../models/index.js';
 import { bad, num, qtyText, round2, toDate, today } from '../lib/util.js';
 import { nextDocNum } from './numbering.js';
 import { audit } from './audit.js';
@@ -77,6 +77,42 @@ export async function createInventoryDoc(type, input, req) {
     remarks: input.remarks || undefined, lines, total, createdBy: req.user.username,
   });
 
+  // "Approve = Yes" (SAP's GI / GR approval): saved as a draft for an approver, nothing posted yet
+  if (input.sendForApproval && (type === 'goodsIssue' || type === 'goodsReceipt')) {
+    doc.status = 'draft';
+    doc.approval = 'pending';
+    await doc.save();
+    await Approval.create({
+      docType: type, docNum, inventory: true, kind: `${meta.label} draft`, doc: label,
+      customer: `Warehouse ${wh.code}${input.reason ? ` · ${input.reason}` : ''}`, amount: total, branch: branch.name,
+      template: type === 'goodsIssue' ? 'GI Approval' : 'GR Approval', why: 'Approval was set to Yes on the document.',
+      by: req.user.username, byRole: req.user.role,
+    });
+    await audit(req, 'Draft', label, `Saved as draft and sent for approval: ${lines.map((l) => `${qtyText(l.qty)} ${l.uom} ${l.itemCode}`).join(', ')} ${type === 'goodsReceipt' ? 'into' : 'out of'} ${wh.code}.`, ref, branch.name);
+    return doc;
+  }
+  await postInventoryEffects(doc, req);
+
+  const what = type === 'transfer' ? `${lines.length} item${lines.length > 1 ? 's' : ''} moved ${wh.code} → ${toWh.code}.`
+    : type === 'counting' ? `${lines.filter((l) => l.variance).length} of ${lines.length} items differed in ${wh.code}; stock set to the count.`
+      : `${lines.map((l) => `${qtyText(l.qty)} ${l.uom} ${l.itemCode}`).join(', ')} ${type === 'goodsReceipt' ? 'into' : 'out of'} ${wh.code}.${input.reason ? ` Reason: ${input.reason}.` : ''}`;
+  await audit(req, 'Add', label, what, ref, branch.name);
+  return doc;
+}
+
+/**
+ * What a goods issue / receipt / transfer / count does to stock and the ledger. Runs when it is added,
+ * or when an approver approves its draft.
+ */
+export async function postInventoryEffects(doc, req) {
+  const type = doc.docType;
+  const meta = INVENTORY_META[type];
+  const { lines, postingDate, docNum, total } = doc;
+  const wh = { code: doc.warehouse };
+  const toWh = doc.toWarehouse ? await Warehouse.findOne({ code: doc.toWarehouse }).lean() : null;
+  const branch = { name: doc.branch };
+  const label = inventoryLabel(type, docNum);
+  const ref = { kind: 'inventory', type, id: docNum };
   const move = (l, warehouse, qty, allowNegative = false) => moveStock({ itemCode: l.itemCode, warehouse, qty, doc: label, ref, postingDate, branch: branch.name, allowNegative });
   for (const l of lines) {
     if (type === 'goodsReceipt') {
@@ -111,9 +147,4 @@ export async function createInventoryDoc(type, input, req) {
     });
   }
 
-  const what = type === 'transfer' ? `${lines.length} item${lines.length > 1 ? 's' : ''} moved ${wh.code} → ${toWh.code}.`
-    : type === 'counting' ? `${lines.filter((l) => l.variance).length} of ${lines.length} items differed in ${wh.code}; stock set to the count.`
-      : `${lines.map((l) => `${qtyText(l.qty)} ${l.uom} ${l.itemCode}`).join(', ')} ${type === 'goodsReceipt' ? 'into' : 'out of'} ${wh.code}.${input.reason ? ` Reason: ${input.reason}.` : ''}`;
-  await audit(req, 'Add', label, what, ref, branch.name);
-  return doc;
 }

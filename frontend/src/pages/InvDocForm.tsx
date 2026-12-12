@@ -67,6 +67,8 @@ export default function InvDocForm({ type }: { type: string }) {
   const [reference, setReference] = useState('');
   const [countedBy, setCountedBy] = useState(session.user.name);
   const [remarks, setRemarks] = useState('');
+  /** SAP's "Approve = Yes" on a goods issue / receipt: saved as a draft for an approver */
+  const [sendForApproval, setSendForApproval] = useState(false);
   const [rows, setRows] = useState<Row[]>(() => [blankRow()]);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -152,6 +154,7 @@ export default function InvDocForm({ type }: { type: string }) {
     reference: isCounting ? undefined : reference.trim() || undefined,
     countedBy: isCounting ? countedBy.trim() || undefined : undefined,
     remarks: remarks.trim() || undefined,
+    sendForApproval: (isIssue || isReceipt) && sendForApproval ? true : undefined,
     lines: filled.map((r) => {
       const batch = itemMap.get(r.itemCode)?.managedBy === 'batch' ? r.batch.trim() || undefined : undefined;
       // a blank count is left out, so the server asks for it instead of reading it as zero
@@ -165,7 +168,7 @@ export default function InvDocForm({ type }: { type: string }) {
     setError(null);
     sentKeys.current = filled.map((r) => r.key);
     const res = await api.post<{ doc: { docNum: number }; label: string }>(`/inventory-docs/${type}`, payload());
-    toast.ok(`${res.label} added.`);
+    toast.ok(sendForApproval && (isIssue || isReceipt) ? `${res.label} saved as a draft and sent for approval. Stock moves when it is approved.` : `${res.label} added.`);
     navigate(invDocView(type, res.doc.docNum));
   }, (e) => {
     setError(e);
@@ -402,6 +405,12 @@ export default function InvDocForm({ type }: { type: string }) {
 
       <section className="card" style={{ padding: '20px 24px', display: 'flex', flexWrap: 'wrap', gap: '20px 48px' }}>
         <div style={{ flex: '1 1 400px' }}>
+          {(isIssue || isReceipt) && (
+            <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13, cursor: 'pointer', marginBottom: 12 }}>
+              <input type="checkbox" checked={sendForApproval} onChange={(e) => setSendForApproval(e.target.checked)} style={{ marginTop: 1 }} />
+              <span><b>Approve: Yes</b> – send for approval first<br /><span style={{ color: 'var(--muted)' }}>Saved as a draft; stock and the journal move only when an approver approves it (as SAP&apos;s {isIssue ? 'GI' : 'GR'} approval).</span></span>
+            </label>
+          )}
           <label className="lbl" htmlFor="rm">Remarks</label>
           <textarea id="rm" className="in" style={{ height: 72, resize: 'vertical' }} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
         </div>

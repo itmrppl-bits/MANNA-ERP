@@ -1,4 +1,5 @@
-import { Approval, Branch, BusinessPartner, Document, DOC_META, Item, Warehouse } from '../models/index.js';
+import { Approval, Branch, BusinessPartner, Document, DOC_META, InventoryDoc, Item, Warehouse } from '../models/index.js';
+import { postInventoryEffects } from './inventory.js';
 import { addDays, bad, dmy, inr, notFound, num, qtyText, round2, toDate, today } from '../lib/util.js';
 import { nextDocNum } from './numbering.js';
 import { audit } from './audit.js';
@@ -568,10 +569,47 @@ export async function copyDraft(type, docNum, target) {
   };
 }
 
+/** A goods issue / receipt draft: approving posts it (stock and ledger), rejecting leaves it a draft. */
+async function decideInventoryApproval(a, decision, text, req) {
+  const doc = await InventoryDoc.findOne({ docType: a.docType, docNum: a.docNum });
+  if (!doc || doc.status !== 'draft') {
+    a.status = 'withdrawn';
+    await a.save();
+    throw bad('The draft behind this request no longer exists');
+  }
+  const note = String(text || '').trim();
+  const ref = { kind: 'inventory', type: a.docType, id: a.docNum };
+  if (decision === 'approve') {
+    await assertPeriodOpen(doc.postingDate, 'other');
+    if (doc.docType === 'goodsIssue') await assertAvailable(doc.lines.map((l) => ({ itemCode: l.itemCode, warehouse: l.warehouse || doc.warehouse, qty: l.qty })));
+    await postInventoryEffects(doc, req);
+    doc.status = 'posted';
+    doc.approval = 'approved';
+    await doc.save();
+    a.status = 'approved';
+    a.remark = note || undefined;
+    await audit(req, 'Approve', a.doc, `Approved ${a.template}; stock and journal posted.${note ? ` Remark: ${note}` : ''}`, ref, a.branch);
+  } else if (decision === 'reject') {
+    if (!note) throw bad('Type a reason so the requester knows what to fix', { field: 'reason' });
+    doc.approval = 'rejected';
+    await doc.save();
+    a.status = 'rejected';
+    a.reason = note;
+    await audit(req, 'Reject', a.doc, `Reason: ${note}`, ref, a.branch);
+  } else {
+    throw bad('Decision must be approve or reject');
+  }
+  a.decidedBy = req.user.username;
+  a.decidedAt = new Date();
+  await a.save();
+  return a;
+}
+
 export async function decideApproval(id, decision, text, req) {
   const a = await Approval.findById(id).catch(() => null);
   if (!a) throw notFound('Approval request');
   if (a.status !== 'pending') throw bad(`This request was already ${a.status}`);
+  if (a.inventory) return decideInventoryApproval(a, decision, text, req);
   const doc = await Document.findOne({ docType: a.docType, docNum: a.docNum });
   if (!doc || doc.status !== 'draft') {
     a.status = 'withdrawn';

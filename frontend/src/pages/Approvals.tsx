@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, type ApiError } from '../api';
 import { DocLink } from '../components/banking-live';
 import { Async, Banner, EmptyState, ErrorBox, PageHeader, Tag, useToast, type TagTone } from '../components/ui';
-import { DOCS, docView } from '../docs';
+import { DOCS, docView, invDocView } from '../docs';
 import { fmtDateTime, inr } from '../format';
 import { useAction, useApi } from '../hooks';
 import { useSession } from '../session';
@@ -11,7 +11,7 @@ import { useSession } from '../session';
 type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
 interface ApprovalRow {
-  id: string; kind: string; doc: string; docType: string; docNum: number; customer: string; amount: number;
+  id: string; kind: string; inventory?: boolean; doc: string; docType: string; docNum: number; customer: string; amount: number;
   template: string; by: string; byRole: string; when: string; mine: boolean; status: ApprovalStatus;
   why?: string; reason?: string; remark?: string; decidedBy?: string; decidedAt?: string; branch: string;
 }
@@ -219,7 +219,7 @@ function Detail({ row, mayApprove, busy, rejecting, remark, reason, reasonError,
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <button type="button" className="btn" disabled={busy} onClick={onApprove}>{busy ? 'Approving…' : 'Approve'}</button>
             <button type="button" className="btn2" disabled={busy} onClick={onStartReject} style={{ color: 'var(--danger-ink)', borderColor: '#FCA5A5' }}>Reject</button>
-            {mayOpen && <Link className="btn2" to={docView(row.docType, row.docNum)}>Open the draft</Link>}
+            {mayOpen && <Link className="btn2" to={row.inventory ? invDocView(row.docType, row.docNum) : docView(row.docType, row.docNum)}>Open the draft</Link>}
           </div>
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>Approving adds the document straight away: stock and the posting period are checked again first.</div>
         </>
@@ -246,7 +246,7 @@ function Detail({ row, mayApprove, busy, rejecting, remark, reason, reasonError,
           <Banner tone="note">
             {row.mine ? 'Your request is waiting for an approver. You will see the answer here.' : 'This request is waiting for an approver. Your role cannot approve or reject it.'}
           </Banner>
-          {mayOpen && <div><Link className="btn2" to={docView(row.docType, row.docNum)}>Open the draft</Link></div>}
+          {mayOpen && <div><Link className="btn2" to={row.inventory ? invDocView(row.docType, row.docNum) : docView(row.docType, row.docNum)}>Open the draft</Link></div>}
         </>
       )}
 
@@ -256,7 +256,7 @@ function Detail({ row, mayApprove, busy, rejecting, remark, reason, reasonError,
             <b>Approved</b>{row.decidedBy ? ` by ${row.decidedBy}` : ''}{row.decidedAt ? ` on ${fmtDateTime(row.decidedAt)}` : ''}. The document was added when it was approved.
             {row.remark && <div style={{ marginTop: 6 }}><b>Remark:</b> {row.remark}</div>}
           </div>
-          {mayOpen && <div><Link className="btn" to={docView(row.docType, row.docNum)}>Open {row.doc}</Link></div>}
+          {mayOpen && <div><Link className="btn" to={row.inventory ? invDocView(row.docType, row.docNum) : docView(row.docType, row.docNum)}>Open {row.doc}</Link></div>}
         </>
       )}
 
@@ -266,7 +266,7 @@ function Detail({ row, mayApprove, busy, rejecting, remark, reason, reasonError,
             <b>Rejected</b>{row.decidedBy ? ` by ${row.decidedBy}` : ''}{row.decidedAt ? ` on ${fmtDateTime(row.decidedAt)}` : ''}.
             <div style={{ marginTop: 6 }}><b>Reason:</b> {row.reason || 'No reason was written.'}</div>
           </div>
-          {mayOpen && <div><Link className="btn2" to={docView(row.docType, row.docNum)}>Open the draft</Link></div>}
+          {mayOpen && <div><Link className="btn2" to={row.inventory ? invDocView(row.docType, row.docNum) : docView(row.docType, row.docNum)}>Open the draft</Link></div>}
         </>
       )}
     </section>

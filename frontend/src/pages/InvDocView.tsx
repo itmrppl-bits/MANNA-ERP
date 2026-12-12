@@ -35,7 +35,7 @@ export default function InvDocView({ type }: { type: string }) {
     <>
       <PageHeader
         title={`${def.label} ${docNum}`}
-        tag={doc && <StatusTag k={doc.status} />}
+        tag={doc && <StatusTag k={doc.status} approval={doc.approval} />}
         crumbs={crumbs}
         actions={<>
           {doc && <button className="btn2" type="button" onClick={() => window.print()}>Print</button>}

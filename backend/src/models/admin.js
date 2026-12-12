@@ -25,6 +25,8 @@ const auditLogSchema = new Schema({
 const approvalSchema = new Schema({
   docType: String,
   docNum: Number,
+  /** true for a goods issue / goods receipt draft (inventory document), not a sales or purchase document */
+  inventory: Boolean,
   kind: String,
   doc: String,
   customer: String,
