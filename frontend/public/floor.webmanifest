@@ -1,0 +1,14 @@
+{
+  "name": "Manna Floor",
+  "short_name": "Manna Floor",
+  "description": "Retreading shop floor: inspection, stages, buffing measurements and material.",
+  "start_url": "/floor",
+  "scope": "/floor",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F7FA",
+  "theme_color": "#1E4FC2",
+  "icons": [
+    { "src": "/floor-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

@@ -7,6 +7,7 @@ import { PATHS } from './paths';
 import { useAuth } from './session';
 
 import SignIn from './pages/SignIn';
+import FloorApp from './pages/FloorApp';
 import Dashboard from './pages/Dashboard';
 import Approvals from './pages/Approvals';
 
@@ -74,10 +75,20 @@ function RequireAuth() {
   return <AppLayout />;
 }
 
+/** The plant workers' app: signed in, but without the ERP's menus. */
+function RequireAuthBare() {
+  const { status } = useAuth();
+  const location = useLocation();
+  if (status === 'loading') return <div role="status" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}><Spinner size={22} /> Opening…</div>;
+  if (status === 'out') return <Navigate to={PATHS.SignIn} replace state={{ from: location.pathname + location.search }} />;
+  return <FloorApp />;
+}
+
 export default function App() {
   return (
     <Routes>
       <Route path={PATHS.SignIn} element={<SignIn />} />
+      <Route path={PATHS.Floor} element={<RequireAuthBare />} />
       <Route element={<RequireAuth />}>
         <Route index element={<Dashboard />} />
         <Route path={PATHS.Approvals} element={<Approvals />} />
