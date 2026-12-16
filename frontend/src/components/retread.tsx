@@ -9,10 +9,10 @@ export type Process = 'Cold' | 'Hot';
 
 export interface RtTyre {
   n: number; size: string; brand: string; serial: string; pattern: string; process: Process; rate: number;
-  received: boolean; damage?: string; jobCard?: string;
+  received: boolean; damage?: string; jobCard?: string; soLine?: number;
 }
 export interface RtOrder {
-  forStock?: boolean; stockItem?: string; stockWarehouse?: string; stockReceipt?: number[];
+  salesOrder?: number; forStock?: boolean; stockItem?: string; stockWarehouse?: string; stockReceipt?: number[];
   orderNo: string; branch: string; status: string; customerCode: string; customerName: string; phone?: string;
   orderDate: string; promisedDate: string; collectBy: 'pickup' | 'walkin'; pickupAddress?: string; instructions?: string;
   tyres: RtTyre[];

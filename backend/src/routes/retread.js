@@ -4,7 +4,7 @@ import { BusinessPartner, Document, Item, JobCard, RetreadDelivery, RetreadOrder
 import { branchScope, can, ownBranchOnly } from '../middleware/auth.js';
 import { bad, escapeRe, notFound, round2, today, wrap } from '../lib/util.js';
 import {
-  addMaterials, addToBatch, advanceJobCard, dispatchDelivery, receiveToStock, cancelOrder, collectOrder, createDelivery, curingState, deliverableOrders, finishBatch,
+  addMaterials, addToBatch, orderFromSalesOrder, salesOrderRetreadState, advanceJobCard, dispatchDelivery, receiveToStock, cancelOrder, collectOrder, createDelivery, curingState, deliverableOrders, finishBatch,
   invoiceDelivery, removeFromBatch, retreadRates, saveInspection, saveOrder, startBatch, stepBackJobCard, updateDelivery,
 } from '../services/retread.js';
 
@@ -33,7 +33,7 @@ router.get('/orders', can('rt', 'View'), wrap(async (req, res) => {
   const rows = await RetreadOrder.find(f).sort({ createdAt: -1 }).limit(500).lean();
   res.json({
     rows: rows.map((o) => ({
-      orderNo: o.orderNo, status: o.status, forStock: !!o.forStock, customerCode: o.customerCode, customerName: o.customerName, branch: o.branch,
+      orderNo: o.orderNo, status: o.status, forStock: !!o.forStock, salesOrder: o.salesOrder, customerCode: o.customerCode, customerName: o.customerName, branch: o.branch,
       orderDate: o.orderDate, promisedDate: o.promisedDate, collectBy: o.collectBy, slipNo: o.slip?.no,
       tyres: o.tyres.length, received: o.tyres.filter((t) => t.received).length,
       cold: o.tyres.filter((t) => t.process === 'Cold').length,
@@ -50,6 +50,17 @@ router.get('/orders/:orderNo', can('rt', 'View'), wrap(async (req, res) => {
     RetreadDelivery.find({ orderNo: order.orderNo }).select('deliveryNo status invoiceNo date').lean(),
   ]);
   res.json({ order, jobCards: cards, deliveries });
+}));
+
+/** The retread side of a Sales Order: its retread rows, how many tyres are still to put on a retread order, and those orders. */
+router.get('/sales-orders/:docNum', can('rt', 'View'), wrap(async (req, res) => {
+  const st = await salesOrderRetreadState(req.params.docNum);
+  if (!st) throw notFound(`Sales Order ${req.params.docNum}`);
+  res.json({ rows: st.rows, orders: st.orders });
+}));
+
+router.post('/sales-orders/:docNum/order', can('rt', 'Add'), wrap(async (req, res) => {
+  res.status(201).json({ order: await orderFromSalesOrder(req.params.docNum, req.body || {}, req) });
 }));
 
 router.post('/orders', can('rt', 'Add'), wrap(async (req, res) => {

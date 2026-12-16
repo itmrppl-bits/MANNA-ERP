@@ -299,6 +299,38 @@ async function main() {
     const ri = await get(`/retread/invoices/${done.invoiceNo}`);
     console.log(`     ${ro.orderNo} → ${del.deliveryNo} → ${done.invoiceNo}: total ${ri.invoice?.total}, lines ${ri.invoice?.lines.map((l) => l.price)}`);
 
+    // Sales Order with retread rows → Retread Order → job cards → delivery → A/R Invoice copied from the Sales Order
+    const rso = (await post('/docs/salesOrder', { bpCode: 'C10052', skipApproval: true, lines: [
+      { itemCode: 'SRV-RT-HOT', qty: 2, price: 3500, freeText: '10.00 R20' },
+      { itemCode: 'ITM-4502', qty: 1 },
+    ] }, { expect: 201 })).doc;
+    if (rso.status === 'open') {
+      const rst = await get(`/retread/sales-orders/${rso.docNum}`);
+      const ro2 = (await post(`/retread/sales-orders/${rso.docNum}/order`, {}, { expect: 201 })).order;
+      await post(`/retread/sales-orders/${rso.docNum}/order`, {}, { expect: 400 });
+      await put(`/retread/orders/${ro2.orderNo}`, { collectBy: 'walkin', tyres: [{ size: '10.00 R20' }] }, { expect: 400 });
+      await put(`/retread/orders/${ro2.orderNo}`, { collectBy: 'walkin', tyres: ro2.tyres.map((t, i) => ({ size: t.size, brand: 'MRF', serial: `SO-RT-${i}`, process: 'Cold' })) });
+      const c2 = (await post(`/retread/orders/${ro2.orderNo}/collect`, { tyres: ro2.tyres.map((t) => ({ n: t.n, received: true })) })).order;
+      const [k1, k2] = c2.tyres.map((t) => t.jobCard);
+      await post(`/retread/job-cards/${k1}/advance`);
+      await put(`/retread/job-cards/${k1}/inspection`, { decision: 'accept' });
+      await post(`/retread/job-cards/${k1}/advance`, { operator: 'T', buffing: { circumference: 3000, width: 200 } });
+      for (let i = 0; i < 5; i += 1) await post(`/retread/job-cards/${k1}/advance`, { operator: 'T' });
+      await post(`/retread/job-cards/${k2}/advance`);
+      await put(`/retread/job-cards/${k2}/inspection`, { decision: 'reject', rejectReason: 'Cut in casing' });
+      const d2 = (await post('/retread/deliveries', { orderNo: ro2.orderNo }, { expect: 201 })).delivery;
+      await put(`/retread/deliveries/${d2.deliveryNo}`, { loaded: Object.fromEntries(d2.tyres.map((t) => [t.jobNo, true])) });
+      await post(`/retread/deliveries/${d2.deliveryNo}/dispatch`);
+      const inv2 = (await post(`/retread/deliveries/${d2.deliveryNo}/invoice`)).delivery;
+      const ar = (await get(`/docs/arInvoice/${inv2.invoiceDocNum}`)).doc;
+      const soAfter = (await get(`/docs/salesOrder/${rso.docNum}`)).doc;
+      const hot = ro2.tyres.every((t) => t.process === 'Hot' && t.rate === 3500 && t.size === '10.00 R20');
+      console.log(`     SO ${rso.docNum} (${rst.rows.length} retread row) → ${ro2.orderNo} → ${d2.deliveryNo} → A/R Invoice ${ar.docNum}: prices ${ar.lines.map((l) => l.price)}, based on ${[...new Set(ar.lines.map((l) => l.baseDocNum))]}; SO now ${soAfter.status}`);
+      if (!hot || soAfter.status !== 'closed' || ar.lines.length !== 3 || ar.lines.some((l) => l.baseDocNum !== rso.docNum)) { console.log('     ✗ sales order link'); failed += 1; }
+    } else {
+      console.log(`     sales order ${rso.docNum} went for approval; retread link not walked`);
+    }
+
     // retread for own stock: no customer, ends in a goods receipt, no delivery
     await post('/retread/orders', { forStock: true, stockWarehouse: 'KL-MAIN', tyres: [{ size: '10.00 R20' }] }, { expect: 400 });
     const so2 = (await post('/retread/orders', { forStock: true, stockItem: 'ITM-4502', stockWarehouse: 'KL-MAIN', tyres: [{ size: '10.00 R20', serial: 'OWN1', process: 'Cold' }] }, { expect: 201 })).order;

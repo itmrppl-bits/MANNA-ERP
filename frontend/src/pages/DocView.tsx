@@ -6,6 +6,7 @@ import { SumRow, TotalRow } from '../components/sales-core';
 import { parseAmount, type MoneyAccount } from '../components/banking-live';
 import CopyMenu from '../components/CopyMenu';
 import InvoicePrint from '../components/InvoicePrint';
+import SalesRetread from '../components/SalesRetread';
 import { docCopy, docDef, docList, docView, paymentView } from '../docs';
 import { fmtDate, fmtDateTime, inr, inr2, qty, todayYmd, ymd } from '../format';
 import { useApi } from '../hooks';
@@ -470,6 +471,8 @@ export default function DocView({ type }: { type: string }) {
                 )}
               </div>
             </section>
+
+            {type === 'salesOrder' && doc.status !== 'cancelled' && doc.status !== 'draft' && session.can('rt', 'View') && <SalesRetread docNum={doc.docNum} open={doc.status === 'open'} />}
 
             {(d.related.length > 0 || d.journal.length > 0 || (d.production?.length ?? 0) > 0) && (
               <section className="card no-print" style={{ overflow: 'hidden' }}>

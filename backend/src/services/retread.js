@@ -1,11 +1,11 @@
 import {
-  BusinessPartner, CuringBatch, InventoryDoc, Item, JobCard, Warehouse, RetreadDelivery, RetreadOrder,
+  BusinessPartner, CuringBatch, Document, InventoryDoc, Item, JobCard, Warehouse, RetreadDelivery, RetreadOrder,
   RT_BATCH_SIZE, RT_CYCLE_MINUTES, RT_PROCESSES, RT_STAGE, RT_STAGES,
 } from '../models/index.js';
 import { bad, notFound, num, toDate, today } from '../lib/util.js';
 import { nextSlip } from './numbering.js';
 import { audit } from './audit.js';
-import { createDocument } from './documents.js';
+import { copyDraft, createDocument } from './documents.js';
 import { createInventoryDoc } from './inventory.js';
 
 /** the customer code an own-stock order carries */
@@ -31,6 +31,8 @@ export async function retreadRates(customerCode) {
 /* ------------------------------------------------------------ order form */
 
 export async function saveOrder(input, req, orderNo) {
+  const linked = orderNo ? await RetreadOrder.findOne({ orderNo }).select('salesOrder customerCode forStock').lean() : null;
+  if (linked?.salesOrder) input = { ...input, customerCode: linked.customerCode, forStock: false };
   const forStock = !!input.forStock;
   let bp;
   let stock = {};
@@ -76,6 +78,12 @@ export async function saveOrder(input, req, orderNo) {
     const order = await RetreadOrder.findOne({ orderNo });
     if (!order) throw notFound(`Order ${orderNo}`);
     if (order.status !== 'Planned' && order.status !== 'Draft') throw bad(`Order ${orderNo} is already collected and cannot be changed`);
+    if (order.salesOrder) {
+      // the tyres, their process and price come from the Sales Order; only the tyre details change here
+      if (tyres.length !== order.tyres.length) throw bad(`This order is from Sales Order ${order.salesOrder}: it has ${order.tyres.length} tyres. Change the number of tyres on the Sales Order.`);
+      tyres.forEach((t, i) => { const was = order.tyres[i]; Object.assign(t, { process: was.process, rate: was.rate, soLine: was.soLine }); });
+      Object.assign(fields, { customerCode: order.customerCode, customerName: order.customerName });
+    }
     Object.assign(order, fields, { status: 'Planned' });
     await order.save();
     await audit(req, 'Update', `Retread Order ${orderNo}`, `${tyres.length} tyres for ${bp.name}.`, ref('order', orderNo), order.branch);
@@ -95,6 +103,58 @@ export async function cancelOrder(orderNo, req) {
   order.status = 'Cancelled';
   await order.save();
   await audit(req, 'Cancel', `Retread Order ${orderNo}`, 'Cancelled before collection.', ref('order', orderNo), order.branch);
+  return order;
+}
+
+/* ----------------------------------------------------- from a sales order */
+
+const RT_ITEMS = Object.values(SERVICE_ITEM);
+const PROCESS_OF = Object.fromEntries(Object.entries(SERVICE_ITEM).map(([p, code]) => [code, p]));
+
+/** Retread rows of a Sales Order and how many tyres of each are not on a retread order yet. */
+export async function salesOrderRetreadState(docNum) {
+  const so = await Document.findOne({ docType: 'salesOrder', docNum: num(docNum) }).lean();
+  if (!so) return null;
+  const orders = await RetreadOrder.find({ salesOrder: so.docNum, status: { $ne: 'Cancelled' } }).select('orderNo status tyres.soLine').lean();
+  const rows = so.lines.filter((l) => RT_ITEMS.includes(l.itemCode)).map((l) => {
+    const onOrders = orders.reduce((t, o) => t + o.tyres.filter((x) => x.soLine === l.lineNum).length, 0);
+    return { lineNum: l.lineNum, itemCode: l.itemCode, description: l.description, freeText: l.freeText, qty: l.qty, toMake: Math.max(0, Math.round(l.qty) - onOrders) };
+  });
+  return { so, rows, orders: orders.map((o) => ({ orderNo: o.orderNo, status: o.status })) };
+}
+
+/** "Make Retread Order" on a Sales Order: one tyre per unit of every retread row, priced as on the order. */
+export async function orderFromSalesOrder(docNum, input, req) {
+  const st = await salesOrderRetreadState(docNum);
+  if (!st) throw notFound(`Sales Order ${docNum}`);
+  const { so, rows } = st;
+  if (so.status === 'draft') throw bad(`Sales Order ${so.docNum} is waiting for approval; make the retread order once it is approved`);
+  if (so.status !== 'open') throw bad(`Sales Order ${so.docNum} is ${so.status}`);
+  if (!rows.length) throw bad(`Sales Order ${so.docNum} has no retread rows (${RT_ITEMS.join(' or ')})`);
+  const todo = rows.filter((r) => r.toMake > 0);
+  if (!todo.length) throw bad(`Every retread tyre on Sales Order ${so.docNum} is already on a retread order`);
+  const bp = await BusinessPartner.findOne({ code: so.bpCode }).lean();
+  const tyres = [];
+  for (const r of todo) {
+    const line = so.lines.find((l) => l.lineNum === r.lineNum);
+    // the size is typed in the row's free text, or after the service name in its description
+    const size = String(line.freeText || '').trim() || String(line.description || '').replace(/^(cold|hot)\s+retread\s*(\([^)]*\))?\s*/i, '').trim();
+    const rate = Math.round(line.price * (1 - (line.discPct || 0) / 100) * 100) / 100;
+    for (let k = 0; k < r.toMake; k += 1) {
+      tyres.push({ n: tyres.length + 1, size, brand: '', serial: '', pattern: '', process: PROCESS_OF[line.itemCode], rate, received: false, soLine: line.lineNum });
+    }
+  }
+  const orderDate = today();
+  const collectBy = input?.collectBy === 'pickup' ? 'pickup' : 'walkin';
+  const no = await nextSlip('RO');
+  const order = await RetreadOrder.create({
+    orderNo: no, status: 'Planned', salesOrder: so.docNum, branch: so.branch,
+    customerCode: so.bpCode, customerName: so.bpName, phone: bp?.phone, orderDate,
+    promisedDate: so.dueDate && new Date(so.dueDate) >= orderDate ? so.dueDate : orderDate,
+    collectBy, pickupAddress: collectBy === 'pickup' ? (so.shipTo || bp?.shipTo) : undefined,
+    instructions: so.remarks || undefined, tyres, createdBy: req.user.username,
+  });
+  await audit(req, 'Add', `Retread Order ${no}`, `${tyres.length} tyres from Sales Order ${so.docNum} for ${so.bpName}.`, ref('order', no), order.branch);
   return order;
 }
 
@@ -463,7 +523,33 @@ export async function invoiceDelivery(deliveryNo, req) {
   const charged = d.tyres.filter((t) => !t.rejected);
   if (!charged.length) throw bad(`Every tyre on ${deliveryNo} was rejected; there is nothing to charge`);
   let invoice = null;
-  {
+  const order = await RetreadOrder.findOne({ orderNo: d.orderNo }).lean();
+  if (order?.salesOrder) {
+    const invoiceNo = await nextSlip('RI');
+    const cards = new Map((await JobCard.find({ jobNo: { $in: d.tyres.map((t) => t.jobNo) } }).lean()).map((j) => [j.jobNo, j]));
+    const soLineOf = (t) => order.tyres.find((x) => x.jobCard === t.jobNo)?.soLine;
+    const draft = await copyDraft('salesOrder', order.salesOrder, 'arInvoice');
+    const so = draft.lines.filter((l) => !RT_ITEMS.includes(l.itemCode));
+    const retread = d.tyres.map((t) => {
+      const baseLine = soLineOf(t);
+      const sol = draft.lines.find((l) => l.baseLine === baseLine);
+      if (!sol) throw bad(`Sales Order ${order.salesOrder} has nothing open for ${t.jobNo}`);
+      return {
+        ...sol, qty: 1,
+        description: t.rejected ? `${t.size} ${t.result.charAt(0).toLowerCase()}${t.result.slice(1)}` : `${cards.get(t.jobNo)?.process || ''} retread ${t.size}${t.pattern ? `, ${t.pattern}` : ''}`.trim(),
+        price: t.rejected ? 0 : sol.price, discPct: t.rejected ? 0 : sol.discPct, jobCard: t.jobNo, serial: t.serial,
+      };
+    });
+    invoice = await createDocument('arInvoice', {
+      ...draft, postingDate: today(),
+      remarks: `Based On Sales Order ${order.salesOrder}. Rejected tyres returned unworked.`,
+      source: 'retread', sourceRef: { invoiceNo, orderNo: d.orderNo, deliveryNo: d.deliveryNo, collectionNo: d.collectionNo, salesOrder: order.salesOrder },
+      // patches, flaps and tubes sold on the same Sales Order go on the first invoice
+      lines: [...retread, ...so],
+    }, req, { skipApproval: true });
+    d.invoiceNo = invoiceNo;
+    d.invoiceDocNum = invoice.docNum;
+  } else {
     const invoiceNo = await nextSlip('RI');
     const patterns = new Map((await JobCard.find({ jobNo: { $in: d.tyres.map((t) => t.jobNo) } }).select('jobNo process').lean()).map((j) => [j.jobNo, j]));
     invoice = await createDocument('arInvoice', {

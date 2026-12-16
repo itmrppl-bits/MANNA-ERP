@@ -9,7 +9,7 @@ import { PATHS, rtCollect, rtDelivery, rtInvoice, rtJobCard, rtOrder } from '../
 import { useSession } from '../session';
 import type { LookupPartner } from './DocForm';
 import { useStockItems, useWarehouses } from '../components/inventory-live';
-import { invDocView } from '../docs';
+import { docView, invDocView } from '../docs';
 
 interface Line { key: number; size: string; brand: string; serial: string; pattern: string; process: Process }
 interface OrderResponse {
@@ -75,7 +75,7 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
     setPickupAddress((v) => v || bp.shipTo || '');
   }, [bp, o]);
 
-  const rateOf = (l: Line, i: number) => (forStock ? 0 : (editable ? rates.data?.rates[l.process] : o?.tyres[i]?.rate) ?? 0);
+  const rateOf = (l: Line, i: number) => (forStock ? 0 : (editable && !o?.salesOrder ? rates.data?.rates[l.process] : o?.tyres[i]?.rate) ?? 0);
   const filled = lines.filter((l) => l.size.trim());
   const cold = filled.filter((l) => l.process === 'Cold').length;
   const sub = lines.reduce((t, l, i) => (l.size.trim() ? t + rateOf(l, i) : t), 0);
@@ -172,6 +172,11 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
       {confirmCancel && o && (
         <ConfirmBar danger busy={busy} title={`Cancel order ${o.orderNo}?`} text="No tyres are collected yet, so nothing else changes. A cancelled order cannot be reopened." yes="Yes, cancel it" no="Keep it" onYes={cancelOrder} onNo={() => setConfirmCancel(false)} />
       )}
+      {o?.salesOrder && (
+        <Banner tone="info" action={<Link className="btn2" to={docView('salesOrder', o.salesOrder)}>Sales Order {o.salesOrder}</Link>}>
+          Made from <b>Sales Order {o.salesOrder}</b>. The tyres, their process and price come from it, and the invoice is made from it after delivery.{editable ? ' Type each tyre\'s size, brand and serial here.' : ''}
+        </Banner>
+      )}
       {o && !editable && o.status !== 'Cancelled' && (
         <Banner tone="info">The tyres of this order are collected, so the order form can no longer be changed. Each tyre now has its own Job Card.</Banner>
       )}
@@ -216,7 +221,7 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
         {!forStock && <>
         <div style={{ flex: '2 1 280px' }}>
           <label className="lbl" htmlFor="cu">Customer</label>
-          {editable && customers.data ? (
+          {editable && customers.data && !o?.salesOrder ? (
             <Picker id="cu" value={customerCode} height={40} invalid={!!fieldError('customerCode')} placeholder="Type a name or code"
               options={customers.data.rows.map((c) => ({ value: c.code, label: c.name, note: c.branch }))} onPick={setCustomerCode} />
           ) : <div className="in" style={{ display: 'flex', alignItems: 'center', background: 'var(--ground)' }}>{o?.customerCode} – {o?.customerName}</div>}
@@ -277,7 +282,7 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
                     <td>
                       <div role="group" aria-label={`Tyre ${i + 1} process`} style={{ display: 'inline-flex', gap: 2, background: 'var(--line-soft)', borderRadius: 7, padding: 2 }}>
                         {(['Cold', 'Hot'] as Process[]).map((p) => (
-                          <button key={p} type="button" aria-pressed={l.process === p} disabled={!editable} onClick={() => setLine(l.key, { process: p })}
+                          <button key={p} type="button" aria-pressed={l.process === p} disabled={!editable || !!o?.salesOrder} onClick={() => setLine(l.key, { process: p })}
                             style={{ height: 28, padding: '0 10px', border: 0, borderRadius: 5, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: editable ? 'pointer' : 'default',
                               ...(l.process === p ? { background: 'var(--accent)', color: 'var(--on-accent)' } : { background: 'transparent', color: 'var(--label)' }) }}>{p}</button>
                         ))}
@@ -285,7 +290,7 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
                     </td>
                     <td className="r">{l.size.trim() || !editable ? inr2(rateOf(l, i)) : '–'}</td>
                     <td>
-                      {editable
+                      {editable && !o?.salesOrder
                         ? <button type="button" className="tb" aria-label={`Remove tyre ${i + 1}`} style={{ width: 32, height: 32 }} onClick={() => setLines((list) => (list.length > 1 ? list.filter((x) => x.key !== l.key) : [blank()]))}>✕</button>
                         : t?.jobCard ? <Link to={rtJobCard(t.jobCard)} style={{ fontWeight: 600 }}>{t.jobCard}</Link> : <span style={{ color: 'var(--muted)' }}>{o?.status === 'Cancelled' ? '–' : 'Not received'}</span>}
                     </td>
@@ -295,7 +300,7 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
             </tbody>
           </table>
         </div>
-        {editable && (
+        {editable && !o?.salesOrder && (
           <div style={{ padding: '12px 20px' }}>
             <button type="button" className="btn2" onClick={() => setLines((list) => [...list, { ...blank(), size: list[list.length - 1]?.size ?? '', brand: list[list.length - 1]?.brand ?? '', pattern: list[list.length - 1]?.pattern ?? '', process: list[list.length - 1]?.process ?? 'Cold' }])}>+ Add tyre</button>
           </div>

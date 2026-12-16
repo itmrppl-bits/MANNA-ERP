@@ -26,6 +26,8 @@ const orderTyreSchema = new Schema({
   received: { type: Boolean, default: false },
   damage: String,
   jobCard: String,
+  /** the Sales Order row this tyre is charged on */
+  soLine: Number,
 }, { _id: false });
 
 const retreadOrderSchema = new Schema({
@@ -34,6 +36,8 @@ const retreadOrderSchema = new Schema({
   status: { type: String, enum: ['Draft', 'Planned', 'Collected', 'In production', 'Delivered', 'Invoiced', 'Cancelled'], default: 'Planned', index: true },
   /** retreaded for our own stock, not for a customer: goes into a warehouse at the end */
   forStock: { type: Boolean, default: false },
+  /** the Sales Order this work is charged on (Quotation → Sales Order → Retread Order → … → A/R Invoice) */
+  salesOrder: { type: Number, index: true },
   stockItem: String,
   stockWarehouse: String,
   stockReceipt: [Number],
