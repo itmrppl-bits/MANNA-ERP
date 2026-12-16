@@ -273,7 +273,13 @@ async function main() {
     const [j1, j2] = got.tyres.map((t) => t.jobCard);
     await post(`/retread/job-cards/${j1}/advance`);
     await put(`/retread/job-cards/${j1}/inspection`, { decision: 'accept', dot: '1223', checks: { bead: true, side: true, belt: true, sep: true, ply: true } });
-    for (let i = 0; i < 5; i += 1) await post(`/retread/job-cards/${j1}/advance`, { detail: 'smoke', operator: 'Test' });
+    await post(`/retread/job-cards/${j1}/advance`, { operator: 'Test' }, { expect: 400 });
+    await post(`/retread/job-cards/${j1}/advance`, { operator: '', buffing: { circumference: 3200, width: 220 } }, { expect: 400 });
+    await post(`/retread/job-cards/${j1}/advance`, { operator: 'Buffer One', buffing: { circumference: 3200, width: 220, radius: 600, texture: '3' } });
+    const mat = (await post(`/retread/job-cards/${j1}/materials`, { warehouse: 'KL-MAIN', lines: [{ itemCode: 'ITM-4502', qty: 2 }] })).card;
+    await post(`/retread/job-cards/${j2}/materials`, { warehouse: 'KL-MAIN', lines: [{ itemCode: 'ITM-4502', qty: 1 }] }, { expect: 400 });
+    console.log(`     buffing ${mat.buffing?.circumference} mm by ${mat.buffing?.by}; material on GI ${mat.materials?.[0]?.goodsIssue}`);
+    for (let i = 0; i < 4; i += 1) await post(`/retread/job-cards/${j1}/advance`, { detail: 'smoke', operator: 'Test' });
     await post(`/retread/job-cards/${j2}/advance`);
     await put(`/retread/job-cards/${j2}/inspection`, { decision: 'reject' }, { expect: 400 });
     await put(`/retread/job-cards/${j2}/inspection`, { decision: 'reject', rejectReason: 'Casing too old' });
@@ -283,11 +289,32 @@ async function main() {
     await post('/retread/curing/Hot/finish', {}, { expect: 400 });
     await post('/retread/curing/Hot/finish', { force: true });
     const del = (await post('/retread/deliveries', { orderNo: ro.orderNo }, { expect: 201 })).delivery;
-    await post(`/retread/deliveries/${del.deliveryNo}/invoice`, {}, { expect: 400 });
+    await post(`/retread/deliveries/${del.deliveryNo}/dispatch`, {}, { expect: 400 });
     await put(`/retread/deliveries/${del.deliveryNo}`, { loaded: Object.fromEntries(del.tyres.map((t) => [t.jobNo, true])) });
+    await post(`/retread/deliveries/${del.deliveryNo}/invoice`, {}, { expect: 400 });
+    const sent = (await post(`/retread/deliveries/${del.deliveryNo}/dispatch`)).delivery;
+    if (sent.invoiceNo) { console.log('     ✗ dispatch made an invoice'); failed += 1; }
     const done = (await post(`/retread/deliveries/${del.deliveryNo}/invoice`)).delivery;
+    await post(`/retread/deliveries/${del.deliveryNo}/invoice`, {}, { expect: 400 });
     const ri = await get(`/retread/invoices/${done.invoiceNo}`);
     console.log(`     ${ro.orderNo} → ${del.deliveryNo} → ${done.invoiceNo}: total ${ri.invoice?.total}, lines ${ri.invoice?.lines.map((l) => l.price)}`);
+
+    // retread for own stock: no customer, ends in a goods receipt, no delivery
+    await post('/retread/orders', { forStock: true, stockWarehouse: 'KL-MAIN', tyres: [{ size: '10.00 R20' }] }, { expect: 400 });
+    const so2 = (await post('/retread/orders', { forStock: true, stockItem: 'ITM-4502', stockWarehouse: 'KL-MAIN', tyres: [{ size: '10.00 R20', serial: 'OWN1', process: 'Cold' }] }, { expect: 201 })).order;
+    const got2 = (await post(`/retread/orders/${so2.orderNo}/collect`, { tyres: [{ n: 1, received: true }] })).order;
+    const j3 = got2.tyres[0].jobCard;
+    await post(`/retread/job-cards/${j3}/advance`);
+    await put(`/retread/job-cards/${j3}/inspection`, { decision: 'accept' });
+    await post(`/retread/job-cards/${j3}/advance`, { operator: 'Buffer One', buffing: { circumference: 3100, width: 210 } });
+    await post(`/retread/job-cards/${j3}/materials`, { warehouse: 'KL-MAIN', lines: [{ itemCode: 'ITM-4502', qty: 1 }] });
+    for (let i = 0; i < 4; i += 1) await post(`/retread/job-cards/${j3}/advance`, { operator: 'Test' });
+    await post(`/retread/job-cards/${j3}/advance`, { operator: 'Test' });
+    await post('/retread/deliveries', { orderNo: so2.orderNo }, { expect: 400 });
+    const stocked = await post(`/retread/orders/${so2.orderNo}/to-stock`);
+    const so2After = (await get(`/retread/orders/${so2.orderNo}`)).order;
+    console.log(`     own-stock ${so2.orderNo} → Goods Receipt ${stocked.goodsReceipt}, order ${so2After.status}`);
+    if (!stocked.goodsReceipt || so2After.status !== 'Delivered') failed += 1;
 
     await post('/inventory-docs/goodsIssue', { warehouse: 'KL-MAIN', reason: 'Smoke test', lines: [{ itemCode: 'ITM-4502', qty: 5 }] }, { expect: 201 });
     await post('/inventory-docs/goodsIssue', { warehouse: 'KL-MAIN', reason: 'Too many', lines: [{ itemCode: 'ITM-4502', qty: 999999 }] }, { expect: 400 });

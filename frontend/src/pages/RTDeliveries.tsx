@@ -88,7 +88,7 @@ export default function RTDeliveries() {
                           <td>{fmtDate(d.date)}</td>
                           <td>{d.tyres}{d.rejected ? <span style={{ color: 'var(--muted)', fontSize: 12 }}> ({d.rejected} rejected)</span> : ''}</td>
                           <td>{d.status === 'Dispatched' ? <Tag tone="green">Dispatched</Tag> : <Tag tone="amber">Loading · {d.loaded} of {d.tyres}</Tag>}</td>
-                          <td>{d.invoiceNo ? <Link to={rtInvoice(d.invoiceNo)}>{d.invoiceNo}</Link> : d.status === 'Dispatched' ? <span style={{ color: 'var(--muted)' }}>Nothing charged</span> : '–'}</td>
+                          <td>{d.invoiceNo ? <Link to={rtInvoice(d.invoiceNo)}>{d.invoiceNo}</Link> : d.status === 'Dispatched' ? <span style={{ color: 'var(--muted)' }}>{d.rejected === d.tyres ? 'Nothing charged' : 'Not invoiced yet'}</span> : '–'}</td>
                         </tr>
                       ))}
                     </tbody>

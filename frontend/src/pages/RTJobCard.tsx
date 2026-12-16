@@ -7,6 +7,9 @@ import { fmtDate, fmtDateTime, inr } from '../format';
 import { useApi } from '../hooks';
 import { PATHS, rtCollect, rtDelivery, rtInvoice, rtOrder } from '../paths';
 import { useSession } from '../session';
+import { useStockItems, useWarehouses } from '../components/inventory-live';
+import { Picker } from '../components/ui';
+import { invDocView } from '../docs';
 
 type Decision = 'accept' | 'repair' | 'reject';
 type CheckKey = 'bead' | 'side' | 'belt' | 'sep' | 'ply';
@@ -45,7 +48,8 @@ function Card({ card, stages, reload }: { card: JobCard; stages: string[]; reloa
   const [checks, setChecks] = useState<Record<CheckKey, boolean>>({ bead: !!ins.checks?.bead, side: !!ins.checks?.side, belt: !!ins.checks?.belt, sep: !!ins.checks?.sep, ply: !!ins.checks?.ply });
   const [decision, setDecision] = useState<Decision | null>(ins.decision ?? null);
   const [detail, setDetail] = useState('');
-  const [operator, setOperator] = useState(session.user.name);
+  const [operator, setOperator] = useState('');
+  const [buff, setBuff] = useState({ circumference: '', width: '', radius: '', texture: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -75,7 +79,7 @@ function Card({ card, stages, reload }: { card: JobCard; stages: string[]; reloa
     decision === 'reject' ? `${card.jobNo} rejected. It goes back to the customer uncharged.` : decision ? `${card.jobNo} accepted and sent to Buffing.` : 'Inspection details saved. Choose a decision to move the tyre on.',
   );
   const finishStage = () => run(
-    () => api.post(`/retread/job-cards/${card.jobNo}/advance`, { detail, operator }),
+    () => api.post(`/retread/job-cards/${card.jobNo}/advance`, { detail, operator, ...(current === 'Buffing' ? { buffing: buff } : {}) }),
     `${current} done.`,
   );
   const undo = () => run(() => api.post(`/retread/job-cards/${card.jobNo}/back`), `${lastDone} un-ticked.`);
@@ -116,7 +120,7 @@ function Card({ card, stages, reload }: { card: JobCard; stages: string[]; reloa
         <Pairs style={{ flex: '1 1 300px' }}>
           <span style={pairLabel}>Tread pattern</span><span>{card.pattern || '–'}</span>
           <span style={pairLabel}>Promised</span><span>{fmtDate(card.promisedDate)}</span>
-          <span style={pairLabel}>Rate</span><span>{card.status === 'Rejected' ? 'Not charged' : `${inr(card.rate)} + GST`}</span>
+          <span style={pairLabel}>Rate</span><span>{card.customerCode === 'OWN-STOCK' ? 'Own stock' : card.status === 'Rejected' ? 'Not charged' : `${inr(card.rate)} + GST`}</span>
         </Pairs>
       </section>
 
@@ -185,10 +189,20 @@ function Card({ card, stages, reload }: { card: JobCard; stages: string[]; reloa
                     <td style={{ whiteSpace: 'normal', color: 'var(--text-2)', minWidth: 240 }}>
                       {log ? (log.detail || '–')
                         : isCurrent && isCuring ? (card.curingBatch ? `${card.process} chamber – batch ${card.curingBatch}` : 'Built and waiting. Add it to a batch on the Curing screen.')
+                        : isCurrent && canWork && name === 'Buffing' ? (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                            {([['circumference', 'Circumference (mm)', 150], ['width', 'Crown width (mm)', 140], ['radius', 'Radius (mm)', 110], ['texture', 'Texture (RMA 1–6)', 130]] as const).map(([k, label, w]) => (
+                              <label key={k} style={{ display: 'flex', flexDirection: 'column', fontSize: 12, color: 'var(--label)', gap: 2 }}>{label}
+                                <input className="in" style={{ height: 34, width: w }} inputMode={k === 'texture' ? 'text' : 'decimal'} value={buff[k]} aria-invalid={!!fieldError(`buffing.${k}`) || undefined} onChange={(e) => setBuff({ ...buff, [k]: e.target.value })} />
+                              </label>
+                            ))}
+                            {['circumference', 'width'].map((k) => fieldError(`buffing.${k}`) && <div key={k} className="field-err" style={{ flexBasis: '100%' }}>{fieldError(`buffing.${k}`)}</div>)}
+                          </div>
+                        )
                         : isCurrent && canWork ? <input className="in" style={{ height: 34 }} value={detail} placeholder={HINT[name]} aria-label={`${name} details`} onChange={(e) => setDetail(e.target.value)} />
                         : '–'}
                     </td>
-                    <td>{log ? (log.operator || '–') : isCurrent && !isCuring && canWork ? <input className="in" style={{ height: 34, width: 140 }} value={operator} aria-label={`${name} operator`} onChange={(e) => setOperator(e.target.value)} /> : '–'}</td>
+                    <td>{log ? (log.operator || '–') : isCurrent && !isCuring && canWork ? <><input className="in" style={{ height: 34, width: 160 }} value={operator} placeholder="Staff name" aria-label={`${name} done by (staff name)`} aria-invalid={!!fieldError('operator') || undefined} onChange={(e) => setOperator(e.target.value)} />{fieldError('operator') && <div className="field-err">{fieldError('operator')}</div>}</> : '–'}</td>
                     <td>{log ? fmtDateTime(log.at) : '–'}</td>
                     <td style={{ textAlign: 'right' }} className="no-print">
                       {isCurrent && isCuring && <Link className="btn2" style={{ height: 32, fontSize: 13 }} to={PATHS.RTCuring}>Curing</Link>}
@@ -203,6 +217,99 @@ function Card({ card, stages, reload }: { card: JobCard; stages: string[]; reloa
         </TableBox>
         {inspecting && <div style={{ padding: '12px 20px', fontSize: 13, color: 'var(--muted)' }}>The stages open once the tyre is accepted at inspection.</div>}
       </section>
+
+      {card.status !== 'Rejected' && card.stage >= STAGE.buffing && <Materials card={card} canWork={canWork && card.status !== 'Delivered'} reload={reload} />}
     </>
+  );
+}
+
+interface MatRow { key: number; itemCode: string; qty: string }
+let mseq = 0;
+
+/** Material used on this tyre. Each "Book material" posts a goods issue out of the chosen warehouse. */
+function Materials({ card, canWork, reload }: { card: JobCard; canWork: boolean; reload: () => void }) {
+  const toast = useToast();
+  const items = useStockItems(canWork);
+  const warehouses = useWarehouses(canWork);
+  const [warehouse, setWarehouse] = useState('');
+  const [rows, setRows] = useState<MatRow[]>([{ key: ++mseq, itemCode: '', qty: '' }]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const used = card.materials ?? [];
+  const list = warehouses.data?.rows.filter((w) => w.active !== false && (!card.branch || w.branch === card.branch)) ?? [];
+  // material is drawn from the production floor store when there is one
+  const wh = warehouse || (list.find((w) => /PROD/i.test(w.code)) ?? list.find((w) => /MAIN/i.test(w.code)) ?? list[0])?.code || '';
+
+  async function book() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/retread/job-cards/${card.jobNo}/materials`, { warehouse: wh, lines: rows.filter((r) => r.itemCode).map((r) => ({ itemCode: r.itemCode, qty: r.qty })) });
+      toast.ok('Material booked and taken out of stock.');
+      setRows([{ key: ++mseq, itemCode: '', qty: '' }]);
+      reload();
+    } catch (e) {
+      setError(e instanceof ApiError ? e : new ApiError(0, 'Something went wrong. Nothing was booked; try again.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const rowErr = (n: number, f: string) => (error?.details as { rows?: Record<number, Record<string, string>> } | undefined)?.rows?.[n]?.[f];
+
+  return (
+    <section className="card" style={{ overflow: 'hidden' }}>
+      <CardHead title="Material used" note={canWork ? 'Tread rubber, cushion gum, cement, patches. Booking takes it out of stock.' : undefined} />
+      {used.length > 0 && (
+        <TableBox>
+          <table>
+            <thead><tr><th>Item</th><th className="r">Qty</th><th>Warehouse</th><th>Goods Issue</th><th>Booked by</th><th>At</th></tr></thead>
+            <tbody>
+              {used.map((m, i) => (
+                <tr key={i}>
+                  <td><b>{m.itemCode}</b> {m.description}</td>
+                  <td className="r">{m.qty} {m.uom}</td>
+                  <td>{m.warehouse || '–'}</td>
+                  <td>{m.goodsIssue ? <Link to={invDocView('goodsIssue', m.goodsIssue)}>{m.goodsIssue}</Link> : '–'}</td>
+                  <td>{m.by || '–'}</td>
+                  <td>{m.at ? fmtDateTime(m.at) : '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableBox>
+      )}
+      {!used.length && !canWork && <div style={{ padding: '12px 20px', fontSize: 13, color: 'var(--muted)' }}>No material booked.</div>}
+      {canWork && (
+        <div className="no-print" style={{ padding: '14px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {error && !error.details?.rows && <ErrorBox error={error} />}
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <label className="lbl" htmlFor="mw" style={{ margin: 0 }}>From warehouse</label>
+            <select id="mw" className="in" style={{ height: 34, width: 220 }} value={wh} onChange={(e) => setWarehouse(e.target.value)}>
+              {list.map((w) => <option key={w.code} value={w.code}>{w.code} – {w.name}</option>)}
+            </select>
+          </div>
+          {rows.map((r, i) => (
+            <div key={r.key} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 320px' }}>
+                {items.data ? <Picker id={`mi${r.key}`} value={r.itemCode} height={34} invalid={!!rowErr(i + 1, 'itemCode')} placeholder="Material item"
+                  options={items.data.rows.map((it) => ({ value: it.code, label: it.name, note: `${it.code} · ${it.uom}` }))} onPick={(v) => setRows(rows.map((x) => (x.key === r.key ? { ...x, itemCode: v } : x)))} /> : <div className="in" style={{ height: 34 }}>Getting items…</div>}
+                {rowErr(i + 1, 'itemCode') && <div className="field-err">{rowErr(i + 1, 'itemCode')}</div>}
+              </div>
+              <div>
+                <input className="in" style={{ height: 34, width: 110 }} inputMode="decimal" placeholder="Qty" aria-label={`Material ${i + 1} quantity`} value={r.qty} aria-invalid={!!rowErr(i + 1, 'qty') || undefined} onChange={(e) => setRows(rows.map((x) => (x.key === r.key ? { ...x, qty: e.target.value } : x)))} />
+                {rowErr(i + 1, 'qty') && <div className="field-err">{rowErr(i + 1, 'qty')}</div>}
+              </div>
+              <button type="button" className="tb" aria-label={`Remove material ${i + 1}`} style={{ width: 34, height: 34 }} onClick={() => setRows(rows.length > 1 ? rows.filter((x) => x.key !== r.key) : [{ key: ++mseq, itemCode: '', qty: '' }])}>✕</button>
+            </div>
+          ))}
+          {error?.details?.rows && <div className="field-err">{error.message}</div>}
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button type="button" className="btn2" onClick={() => setRows([...rows, { key: ++mseq, itemCode: '', qty: '' }])}>+ Add material</button>
+            <button type="button" className="btn" disabled={busy || !wh || !rows.some((r) => r.itemCode)} onClick={book}>{busy ? 'Booking…' : 'Book material'}</button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

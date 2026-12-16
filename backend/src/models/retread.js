@@ -32,6 +32,11 @@ const retreadOrderSchema = new Schema({
   orderNo: { type: String, required: true, unique: true },
   branch: String,
   status: { type: String, enum: ['Draft', 'Planned', 'Collected', 'In production', 'Delivered', 'Invoiced', 'Cancelled'], default: 'Planned', index: true },
+  /** retreaded for our own stock, not for a customer: goes into a warehouse at the end */
+  forStock: { type: Boolean, default: false },
+  stockItem: String,
+  stockWarehouse: String,
+  stockReceipt: [Number],
   customerCode: { type: String, required: true },
   customerName: String,
   phone: String,
@@ -76,6 +81,12 @@ const jobCardSchema = new Schema({
     by: String,
     at: Date,
   },
+  /** measured at buffing, with who did it */
+  buffing: {
+    circumference: Number, width: Number, radius: Number, texture: String, by: String, at: Date,
+  },
+  /** material used on this tyre; each save is posted as a goods issue */
+  materials: [{ _id: false, itemCode: String, description: String, uom: String, qty: Number, warehouse: String, goodsIssue: Number, by: String, at: Date }],
   /** one row per finished shop-floor stage */
   stageLog: [{ _id: false, stage: String, detail: String, operator: String, at: Date }],
   curingBatch: String,
@@ -106,6 +117,8 @@ const retreadDeliverySchema = new Schema({
   vehicle: String,
   promisedDate: Date,
   status: { type: String, enum: ['Loading', 'Dispatched'], default: 'Loading' },
+  dispatchedAt: Date,
+  dispatchedBy: String,
   tyres: [{
     _id: false,
     jobNo: String, size: String, brand: String, serial: String, pattern: String,

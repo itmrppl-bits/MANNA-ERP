@@ -4,7 +4,7 @@ import { BusinessPartner, Document, Item, JobCard, RetreadDelivery, RetreadOrder
 import { branchScope, can, ownBranchOnly } from '../middleware/auth.js';
 import { bad, escapeRe, notFound, round2, today, wrap } from '../lib/util.js';
 import {
-  addToBatch, advanceJobCard, cancelOrder, collectOrder, createDelivery, curingState, deliverableOrders, finishBatch,
+  addMaterials, addToBatch, advanceJobCard, dispatchDelivery, receiveToStock, cancelOrder, collectOrder, createDelivery, curingState, deliverableOrders, finishBatch,
   invoiceDelivery, removeFromBatch, retreadRates, saveInspection, saveOrder, startBatch, stepBackJobCard, updateDelivery,
 } from '../services/retread.js';
 
@@ -33,7 +33,7 @@ router.get('/orders', can('rt', 'View'), wrap(async (req, res) => {
   const rows = await RetreadOrder.find(f).sort({ createdAt: -1 }).limit(500).lean();
   res.json({
     rows: rows.map((o) => ({
-      orderNo: o.orderNo, status: o.status, customerCode: o.customerCode, customerName: o.customerName, branch: o.branch,
+      orderNo: o.orderNo, status: o.status, forStock: !!o.forStock, customerCode: o.customerCode, customerName: o.customerName, branch: o.branch,
       orderDate: o.orderDate, promisedDate: o.promisedDate, collectBy: o.collectBy, slipNo: o.slip?.no,
       tyres: o.tyres.length, received: o.tyres.filter((t) => t.received).length,
       cold: o.tyres.filter((t) => t.process === 'Cold').length,
@@ -46,7 +46,7 @@ router.get('/orders/:orderNo', can('rt', 'View'), wrap(async (req, res) => {
   const order = await RetreadOrder.findOne({ orderNo: req.params.orderNo }).lean();
   if (!order) throw notFound(`Order ${req.params.orderNo}`);
   const [cards, deliveries] = await Promise.all([
-    JobCard.find({ orderNo: order.orderNo }).select('jobNo stage status serial').lean(),
+    JobCard.find({ orderNo: order.orderNo }).select('jobNo stage status serial deliveryNo').lean(),
     RetreadDelivery.find({ orderNo: order.orderNo }).select('deliveryNo status invoiceNo date').lean(),
   ]);
   res.json({ order, jobCards: cards, deliveries });
@@ -62,6 +62,10 @@ router.put('/orders/:orderNo', can('rt', 'Update'), wrap(async (req, res) => {
 
 router.post('/orders/:orderNo/cancel', can('rt', 'Update'), wrap(async (req, res) => {
   res.json({ order: await cancelOrder(req.params.orderNo, req) });
+}));
+
+router.post('/orders/:orderNo/to-stock', can('rt', 'Update'), wrap(async (req, res) => {
+  res.json(await receiveToStock(req.params.orderNo, req.body || {}, req));
 }));
 
 router.post('/orders/:orderNo/collect', can('rt', 'Update'), wrap(async (req, res) => {
@@ -102,6 +106,10 @@ router.put('/job-cards/:jobNo/inspection', can('rt', 'Update'), wrap(async (req,
 
 router.post('/job-cards/:jobNo/advance', can('rt', 'Update'), wrap(async (req, res) => {
   res.json({ card: await advanceJobCard(req.params.jobNo, req.body || {}, req) });
+}));
+
+router.post('/job-cards/:jobNo/materials', can('rt', 'Update'), wrap(async (req, res) => {
+  res.json({ card: await addMaterials(req.params.jobNo, req.body || {}, req) });
 }));
 
 router.post('/job-cards/:jobNo/back', can('rt', 'Update'), wrap(async (req, res) => {
@@ -149,12 +157,23 @@ router.post('/deliveries', can('rt', 'Add'), wrap(async (req, res) => {
 router.get('/deliveries/:deliveryNo', can('rt', 'View'), wrap(async (req, res) => {
   const delivery = await RetreadDelivery.findOne({ deliveryNo: req.params.deliveryNo }).lean();
   if (!delivery) throw notFound(`Delivery ${req.params.deliveryNo}`);
-  const order = await RetreadOrder.findOne({ orderNo: delivery.orderNo }).select('tyres slip').lean();
-  res.json({ delivery, collected: order?.tyres.filter((t) => t.received).length || delivery.tyres.length });
+  const [order, cards] = await Promise.all([
+    RetreadOrder.findOne({ orderNo: delivery.orderNo }).select('tyres slip').lean(),
+    JobCard.find({ jobNo: { $in: delivery.tyres.map((t) => t.jobNo) } }).select('jobNo curingBatch process').lean(),
+  ]);
+  res.json({
+    delivery, collected: order?.tyres.filter((t) => t.received).length || delivery.tyres.length,
+    /** where each tyre was last: the curing batch it came out of, for the pick list */
+    from: Object.fromEntries(cards.map((c) => [c.jobNo, c.curingBatch ? `${c.process} chamber, batch ${c.curingBatch}` : 'Rejected stack'])),
+  });
 }));
 
 router.put('/deliveries/:deliveryNo', can('rt', 'Update'), wrap(async (req, res) => {
   res.json({ delivery: await updateDelivery(req.params.deliveryNo, req.body || {}) });
+}));
+
+router.post('/deliveries/:deliveryNo/dispatch', can('rt', 'Update'), wrap(async (req, res) => {
+  res.json({ delivery: await dispatchDelivery(req.params.deliveryNo, req) });
 }));
 
 router.post('/deliveries/:deliveryNo/invoice', can('rt', 'Update'), wrap(async (req, res) => {

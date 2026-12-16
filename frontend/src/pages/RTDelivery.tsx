@@ -11,15 +11,16 @@ import { useSession } from '../session';
 /** One delivery form: tick each tyre as it is loaded, then dispatch and make the invoice. */
 export default function RTDeliveryPage() {
   const { deliveryNo } = useParams();
-  const state = useApi<{ delivery: RtDelivery; collected: number }>(`/retread/deliveries/${deliveryNo}`);
+  const state = useApi<{ delivery: RtDelivery; collected: number; from?: Record<string, string> }>(`/retread/deliveries/${deliveryNo}`);
   return (
     <Async state={state} label={`Opening delivery ${deliveryNo}…`}>
-      {(d) => <Form key={d.delivery.deliveryNo + d.delivery.status} delivery={d.delivery} collected={d.collected} reload={state.reload} />}
+      {(d) => <Form key={d.delivery.deliveryNo + d.delivery.status + (d.delivery.invoiceNo || '')} delivery={d.delivery} collected={d.collected} from={d.from ?? {}} reload={state.reload} />}
     </Async>
   );
 }
 
-function Form({ delivery: d, collected, reload }: { delivery: RtDelivery; collected: number; reload: () => void }) {
+function Form({ delivery: d, collected, from, reload }: { delivery: RtDelivery; collected: number; from: Record<string, string>; reload: () => void }) {
+  const [pick, setPick] = useState(false);
   const session = useSession();
   const toast = useToast();
   const navigate = useNavigate();
@@ -55,24 +56,37 @@ function Form({ delivery: d, collected, reload }: { delivery: RtDelivery; collec
     }
   }
 
+  async function dispatch() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/retread/deliveries/${d.deliveryNo}/dispatch`);
+      toast.ok(rejected === total ? `${d.deliveryNo} dispatched. Nothing to invoice – every tyre on it was rejected.` : `${d.deliveryNo} dispatched. Make the invoice when you are ready.`);
+      reload();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function invoice() {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
       const res = await api.post<{ delivery: RtDelivery }>(`/retread/deliveries/${d.deliveryNo}/invoice`);
-      if (res.delivery.invoiceNo) {
-        toast.ok(`${d.deliveryNo} dispatched. Invoice ${res.delivery.invoiceNo} made.`);
-        navigate(rtInvoice(res.delivery.invoiceNo));
-      } else {
-        toast.ok(`${d.deliveryNo} dispatched. Nothing to charge – every tyre on it was rejected.`);
-        reload();
-      }
+      toast.ok(`Invoice ${res.delivery.invoiceNo} made for ${d.deliveryNo}.`);
+      if (res.delivery.invoiceNo) navigate(rtInvoice(res.delivery.invoiceNo));
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
     }
   }
+
+  const canInvoice = !loading && !d.invoiceNo && rejected < total && session.can('rt', 'Update');
+  if (pick) return <PickList d={d} from={from} onBack={() => setPick(false)} />;
 
   return (
     <>
@@ -81,15 +95,18 @@ function Form({ delivery: d, collected, reload }: { delivery: RtDelivery; collec
         tag={loading ? <Tag tone={all ? 'green' : 'amber'}>{all ? 'Ready to dispatch' : 'Loading'}</Tag> : <Tag tone="green">Dispatched</Tag>}
         crumbs={[{ label: 'Home', to: '/' }, { label: 'Retreading' }, { label: 'Deliveries', to: PATHS.RTDeliveries }, { label: d.collectionNo ? `${d.deliveryNo} · matched against collection slip ${d.collectionNo}` : d.deliveryNo }]}
         actions={<>
+          {loading && <button className="btn2" type="button" onClick={() => setPick(true)}>Pick list</button>}
           <button className="btn2" type="button" onClick={() => window.print()}>Print Delivery Form</button>
-          {canWork && <button className="btn" type="button" disabled={!all || busy} style={all ? undefined : { opacity: 0.5 }} title={all ? undefined : 'Tick every tyre as loaded first'} onClick={invoice}>{busy ? 'Working…' : rejected === total ? 'Dispatch' : 'Create Invoice'}</button>}
+          {canWork && <button className="btn" type="button" disabled={!all || busy} style={all ? undefined : { opacity: 0.5 }} title={all ? undefined : 'Tick every tyre as loaded first'} onClick={dispatch}>{busy ? 'Working…' : 'Dispatch'}</button>}
+          {canInvoice && <button className="btn" type="button" disabled={busy} onClick={invoice}>{busy ? 'Working…' : 'Create Invoice'}</button>}
           {d.invoiceNo && <Link className="btn" to={rtInvoice(d.invoiceNo)}>Invoice {d.invoiceNo}</Link>}
         </>}
       />
       <Workflow at="delivery" />
 
       {error && <ErrorBox title="Could not dispatch the delivery." error={error} />}
-      {!loading && !d.invoiceNo && <Banner tone="note">Dispatched. Nothing was charged because every tyre on this form was rejected at inspection.</Banner>}
+      {!loading && !d.invoiceNo && rejected === total && <Banner tone="note">Dispatched. Nothing was charged because every tyre on this form was rejected at inspection.</Banner>}
+      {!loading && !d.invoiceNo && rejected < total && <Banner tone="info">Dispatched{d.dispatchedBy ? ` by ${d.dispatchedBy}` : ''}. Not invoiced yet: press <b>Create Invoice</b> to charge the {total - rejected} retreaded tyre{total - rejected > 1 ? 's' : ''}.</Banner>}
 
       <section className="card" style={{ padding: '20px 24px', display: 'flex', flexWrap: 'wrap', gap: '20px 48px', fontSize: 14 }}>
         <Pairs style={{ flex: '1 1 400px' }}>
@@ -140,7 +157,58 @@ function Form({ delivery: d, collected, reload }: { delivery: RtDelivery; collec
           <span className="lbl">Received by (customer)</span>
           <div style={{ height: 64, border: '1px dashed var(--faint)', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: 'var(--muted)' }}>Sign on the printed form</div>
         </div>
-        <div style={{ flex: '2 1 360px', fontSize: 13, color: 'var(--label)', lineHeight: 1.5 }}>The Delivery Form goes with the tyres and lists each rejected tyre with its reason. The invoice charges only retreaded tyres.</div>
+        <div style={{ flex: '2 1 360px', fontSize: 13, color: 'var(--label)', lineHeight: 1.5 }}>The Delivery Form goes with the tyres and lists each rejected tyre with its reason. The invoice is made after dispatch and charges only retreaded tyres.</div>
+      </section>
+    </>
+  );
+}
+
+/** What the loader takes off the floor: each tyre, where it is, a box to tick. Printed and carried. */
+function PickList({ d, from, onBack }: { d: RtDelivery; from: Record<string, string>; onBack: () => void }) {
+  const rows = [...d.tyres].sort((a, b) => (from[a.jobNo] || '').localeCompare(from[b.jobNo] || '') || a.jobNo.localeCompare(b.jobNo));
+  return (
+    <>
+      <PageHeader
+        title={`Pick list for ${d.deliveryNo}`}
+        crumbs={[{ label: 'Home', to: '/' }, { label: 'Retreading' }, { label: 'Deliveries', to: PATHS.RTDeliveries }, { label: d.deliveryNo }, { label: 'Pick list' }]}
+        actions={<>
+          <button className="btn2" type="button" onClick={onBack}>Back to delivery</button>
+          <button className="btn" type="button" onClick={() => window.print()}>Print pick list</button>
+        </>}
+      />
+      <section className="card" style={{ padding: '16px 22px', display: 'flex', flexWrap: 'wrap', gap: '8px 40px', fontSize: 14 }}>
+        <span><span style={pairLabel}>Customer</span> <b>{d.customerName}</b></span>
+        <span><span style={pairLabel}>Order</span> {d.orderNo}</span>
+        <span><span style={pairLabel}>Date</span> {fmtDate(d.date)}</span>
+        <span><span style={pairLabel}>Vehicle</span> {d.vehicle || '–'}</span>
+        <span><span style={pairLabel}>Tyres</span> {d.tyres.length} ({d.tyres.filter((t) => t.rejected).length} rejected)</span>
+      </section>
+      <section className="card" style={{ overflow: 'hidden' }}>
+        <TableBox>
+          <table>
+            <thead><tr><th>Picked</th><th>Take from</th><th>Job Card</th><th>Tyre</th><th>Serial no.</th><th>Result</th></tr></thead>
+            <tbody>
+              {rows.map((t) => (
+                <tr key={t.jobNo}>
+                  <td><span style={{ display: 'inline-block', width: 18, height: 18, border: '2px solid var(--text-2)', borderRadius: 3 }} /></td>
+                  <td>{from[t.jobNo] || '–'}</td>
+                  <td style={{ fontWeight: 600 }}>{t.jobNo}</td>
+                  <td>{t.size} · {t.brand || '–'}</td>
+                  <td style={mono}>{t.serial}</td>
+                  <td>{t.rejected ? 'Rejected – goes back unworked' : 'Retreaded'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableBox>
+      </section>
+      <section className="card" style={{ padding: '18px 22px', display: 'flex', flexWrap: 'wrap', gap: 24 }}>
+        {['Picked by', 'Checked by'].map((x) => (
+          <div key={x} style={{ flex: '1 1 240px' }}>
+            <span className="lbl">{x}</span>
+            <div style={{ height: 48, borderBottom: '1px solid var(--text-2)' }} />
+          </div>
+        ))}
       </section>
     </>
   );

@@ -1,11 +1,15 @@
 import {
-  BusinessPartner, CuringBatch, Item, JobCard, RetreadDelivery, RetreadOrder,
+  BusinessPartner, CuringBatch, InventoryDoc, Item, JobCard, Warehouse, RetreadDelivery, RetreadOrder,
   RT_BATCH_SIZE, RT_CYCLE_MINUTES, RT_PROCESSES, RT_STAGE, RT_STAGES,
 } from '../models/index.js';
 import { bad, notFound, num, toDate, today } from '../lib/util.js';
 import { nextSlip } from './numbering.js';
 import { audit } from './audit.js';
 import { createDocument } from './documents.js';
+import { createInventoryDoc } from './inventory.js';
+
+/** the customer code an own-stock order carries */
+export const OWN_STOCK = 'OWN-STOCK';
 
 export const SERVICE_ITEM = { Cold: 'SRV-RT-COLD', Hot: 'SRV-RT-HOT' };
 const FALLBACK_RATE = { Cold: 4200, Hot: 3400 };
@@ -27,18 +31,31 @@ export async function retreadRates(customerCode) {
 /* ------------------------------------------------------------ order form */
 
 export async function saveOrder(input, req, orderNo) {
-  const bp = await BusinessPartner.findOne({ code: String(input.customerCode || '').trim(), type: 'customer' }).lean();
-  if (!bp) throw bad('Choose a customer', { field: 'customerCode' });
-  if (!bp.active) throw bad(`${bp.code} – ${bp.name} is switched off`, { field: 'customerCode' });
+  const forStock = !!input.forStock;
+  let bp;
+  let stock = {};
+  if (forStock) {
+    const item = await Item.findOne({ code: String(input.stockItem || '').trim() }).lean();
+    if (!item) throw bad('Choose the retreaded tyre item the tyres go into stock as', { field: 'stockItem' });
+    if (!item.inventoryItem) throw bad(`${item.code} is not a stock item`, { field: 'stockItem' });
+    const wh = await Warehouse.findOne({ code: String(input.stockWarehouse || '').trim(), active: true }).lean();
+    if (!wh) throw bad('Choose the warehouse the tyres go into', { field: 'stockWarehouse' });
+    bp = { code: OWN_STOCK, name: 'Own stock', active: true, branch: wh.branch };
+    stock = { stockItem: item.code, stockWarehouse: wh.code };
+  } else {
+    bp = await BusinessPartner.findOne({ code: String(input.customerCode || '').trim(), type: 'customer' }).lean();
+    if (!bp) throw bad('Choose a customer', { field: 'customerCode' });
+    if (!bp.active) throw bad(`${bp.code} – ${bp.name} is switched off`, { field: 'customerCode' });
+  }
   const orderDate = toDate(input.orderDate, 'Order date') || today();
   const promisedDate = toDate(input.promisedDate, 'Promised delivery') || orderDate;
   if (promisedDate < orderDate) throw bad('Promised delivery cannot be before the order date', { field: 'promisedDate' });
-  const collectBy = input.collectBy === 'walkin' ? 'walkin' : 'pickup';
+  const collectBy = forStock || input.collectBy === 'walkin' ? 'walkin' : 'pickup';
   if (collectBy === 'pickup' && !String(input.pickupAddress || '').trim()) throw bad('Type the pick-up address', { field: 'pickupAddress' });
 
   const raw = (Array.isArray(input.tyres) ? input.tyres : []).filter((t) => t && String(t.size || '').trim());
   if (!raw.length) throw bad('Add at least one tyre with its size');
-  const rates = await retreadRates(bp.code);
+  const rates = forStock ? { Cold: 0, Hot: 0 } : await retreadRates(bp.code);
   const tyres = raw.map((t, i) => {
     const process = t.process === 'Hot' ? 'Hot' : 'Cold';
     return {
@@ -49,7 +66,8 @@ export async function saveOrder(input, req, orderNo) {
 
   const fields = {
     branch: req.user.branch !== 'All branches' ? req.user.branch : (input.branch || bp.branch),
-    customerCode: bp.code, customerName: bp.name, phone: input.phone || bp.phone, orderDate, promisedDate, collectBy,
+    forStock, ...stock,
+    customerCode: bp.code, customerName: bp.name, phone: forStock ? undefined : input.phone || bp.phone, orderDate, promisedDate, collectBy,
     pickupAddress: collectBy === 'pickup' ? String(input.pickupAddress).trim() : undefined,
     instructions: input.instructions || undefined, tyres,
   };
@@ -179,7 +197,25 @@ export async function advanceJobCard(jobNo, input, req) {
   } else if (s === RT_STAGE.inspection) {
     throw bad(`Open Job Card ${jobNo} and record the inspection decision first`);
   } else if (s >= RT_STAGE.buffing && s <= RT_STAGE.building) {
-    jc.stageLog.push({ stage: RT_STAGES[s], detail: input?.detail || undefined, operator: input?.operator || req.user.name, at: new Date() });
+    const operator = String(input?.operator || '').trim();
+    if (!operator) throw bad(`Type the name of the staff who did ${RT_STAGES[s].toLowerCase()}`, { field: 'operator' });
+    let detail = input?.detail || undefined;
+    if (s === RT_STAGE.buffing) {
+      const m = input?.buffing || {};
+      const measure = (k, label) => {
+        const v = num(m[k], NaN);
+        if (!(v > 0)) throw bad(`Type the buffed ${label}`, { field: `buffing.${k}` });
+        return v;
+      };
+      jc.buffing = {
+        circumference: measure('circumference', 'circumference (mm)'), width: measure('width', 'crown width (mm)'),
+        radius: m.radius === '' || m.radius === undefined ? undefined : num(m.radius), texture: String(m.texture || '').trim() || undefined,
+        by: operator, at: new Date(),
+      };
+      const b = jc.buffing;
+      detail = [`Circumference ${b.circumference} mm`, `width ${b.width} mm`, b.radius ? `radius ${b.radius} mm` : '', b.texture ? `texture ${b.texture}` : '', detail].filter(Boolean).join(', ');
+    }
+    jc.stageLog.push({ stage: RT_STAGES[s], detail, operator, at: new Date() });
     jc.stage = s + 1;
   } else if (s === RT_STAGE.curing) {
     if (jc.curingBatch) throw bad(`Job Card ${jobNo} is in curing batch ${jc.curingBatch}. Finish the batch on the Curing screen.`);
@@ -202,8 +238,33 @@ export async function stepBackJobCard(jobNo, req) {
   if (jc.curingBatch) throw bad(`Take the tyre out of curing batch ${jc.curingBatch} first`);
   jc.stageLog.pop();
   jc.stage -= 1;
+  if (jc.stage === RT_STAGE.buffing) jc.buffing = undefined;
   await jc.save();
   await audit(req, 'Update', `Job Card ${jobNo}`, `Back to ${RT_STAGES[jc.stage]} (stage un-ticked).`, ref('job', jobNo), jc.branch);
+  return jc;
+}
+
+/* ------------------------------------------------------------- materials */
+
+/** Material used on a tyre (tread rubber, cushion gum, cement, patches). Posted at once as a goods issue. */
+export async function addMaterials(jobNo, input, req) {
+  const jc = await loadCard(jobNo);
+  if (jc.status === 'Delivered') throw bad(`Job Card ${jobNo} is delivered; its material can no longer be changed`);
+  if (jc.status === 'Rejected') throw bad(`Job Card ${jobNo} was rejected at inspection; no material goes on it`);
+  if (jc.stage < RT_STAGE.buffing) throw bad('Material is booked once the tyre has passed inspection');
+  const lines = (Array.isArray(input.lines) ? input.lines : []).filter((l) => l && String(l.itemCode || '').trim());
+  if (!lines.length) throw bad('Add at least one material row');
+  const gi = await createInventoryDoc('goodsIssue', {
+    warehouse: input.warehouse, postingDate: input.postingDate, reason: `Material for retread Job Card ${jobNo}`, reference: jobNo,
+    remarks: `${jc.size} ${jc.brand || ''} serial ${jc.serial} · ${jc.customerName}`.trim(),
+    lines: lines.map((l) => ({ itemCode: String(l.itemCode).trim(), qty: l.qty })),
+  }, req);
+  const now = new Date();
+  for (const l of gi.lines) {
+    jc.materials.push({ itemCode: l.itemCode, description: l.description, uom: l.uom, qty: l.qty, warehouse: gi.warehouse, goodsIssue: gi.docNum, by: req.user.name, at: now });
+  }
+  await jc.save();
+  await audit(req, 'Update', `Job Card ${jobNo}`, `Material booked on Goods Issue ${gi.docNum}: ${gi.lines.map((l) => `${l.qty} ${l.uom || ''} ${l.itemCode}`.replace(/  +/g, ' ')).join(', ')}.`, ref('job', jobNo), jc.branch);
   return jc;
 }
 
@@ -302,7 +363,7 @@ const resultOf = (jc) => (jc.status === 'Rejected' ? `Rejected – ${jc.inspecti
 
 /** Orders that have tyres ready (or rejected) and not yet on a delivery form. */
 export async function deliverableOrders(branch) {
-  const f = { status: { $in: ['Ready', 'Rejected'] }, deliveryNo: null };
+  const f = { status: { $in: ['Ready', 'Rejected'] }, deliveryNo: null, customerCode: { $ne: OWN_STOCK } };
   if (branch) f.branch = branch;
   const cards = await JobCard.find(f).lean();
   const byOrder = new Map();
@@ -321,6 +382,7 @@ export async function deliverableOrders(branch) {
 export async function createDelivery(input, req) {
   const order = await RetreadOrder.findOne({ orderNo: String(input.orderNo || '').trim() });
   if (!order) throw bad('Choose an order', { field: 'orderNo' });
+  if (order.forStock) throw bad(`Order ${order.orderNo} is for our own stock. Receive its tyres into stock from the order.`);
   const cards = await JobCard.find({ orderNo: order.orderNo, status: { $in: ['Ready', 'Rejected'] }, deliveryNo: null }).sort({ jobNo: 1 });
   if (!cards.length) throw bad(`Order ${order.orderNo} has no tyres ready to go back yet`);
   const deliveryNo = await nextSlip('DL');
@@ -358,19 +420,50 @@ export async function updateDelivery(deliveryNo, input) {
   return d;
 }
 
+async function settleOrder(orderNo) {
+  const left = await JobCard.countDocuments({ orderNo, status: { $ne: 'Delivered' } });
+  const order = await RetreadOrder.findOne({ orderNo });
+  if (!order || left || !order.tyres.every((t) => t.received)) return;
+  if (order.forStock) {
+    order.status = 'Delivered';
+  } else {
+    const open = await RetreadDelivery.countDocuments({ orderNo, invoiceNo: null, 'tyres.rejected': false });
+    order.status = open ? 'Delivered' : 'Invoiced';
+  }
+  await order.save();
+}
+
+/** All tyres loaded → the delivery leaves. The invoice is a separate step. */
+export async function dispatchDelivery(deliveryNo, req) {
+  const d = await loadDelivery(deliveryNo);
+  if (d.status === 'Dispatched') throw bad(`Delivery ${deliveryNo} is already dispatched`);
+  const missing = d.tyres.filter((t) => !t.loaded).length;
+  if (missing) throw bad(`${missing} of ${d.tyres.length} tyres are not ticked as loaded yet`);
+  d.status = 'Dispatched';
+  d.dispatchedAt = new Date();
+  d.dispatchedBy = req.user.name;
+  await d.save();
+  await JobCard.updateMany({ jobNo: { $in: d.tyres.map((t) => t.jobNo) } }, { $set: { stage: RT_STAGE.delivered, status: 'Delivered' } });
+  await settleOrder(d.orderNo);
+  const rejected = d.tyres.filter((t) => t.rejected).length;
+  await audit(req, 'Update', `Retread Delivery ${deliveryNo}`,
+    `Dispatched ${d.tyres.length} tyres (${d.tyres.length - rejected} retreaded, ${rejected} rejected).`, ref('delivery', deliveryNo), d.branch);
+  return d;
+}
+
 /**
- * All tyres loaded → dispatch, and make the invoice. Only retreaded tyres are charged;
+ * Invoice a dispatched delivery. Only retreaded tyres are charged;
  * rejected tyres are listed at zero with their reason.
  */
 export async function invoiceDelivery(deliveryNo, req) {
   const d = await loadDelivery(deliveryNo);
   if (d.invoiceNo) throw bad(`Delivery ${deliveryNo} is already invoiced as ${d.invoiceNo}`);
-  const missing = d.tyres.filter((t) => !t.loaded).length;
-  if (missing) throw bad(`${missing} of ${d.tyres.length} tyres are not ticked as loaded yet`);
+  if (d.status !== 'Dispatched') throw bad(`Dispatch delivery ${deliveryNo} first; the invoice is made after the tyres leave`);
 
   const charged = d.tyres.filter((t) => !t.rejected);
+  if (!charged.length) throw bad(`Every tyre on ${deliveryNo} was rejected; there is nothing to charge`);
   let invoice = null;
-  if (charged.length) {
+  {
     const invoiceNo = await nextSlip('RI');
     const patterns = new Map((await JobCard.find({ jobNo: { $in: d.tyres.map((t) => t.jobNo) } }).select('jobNo process').lean()).map((j) => [j.jobNo, j]));
     invoice = await createDocument('arInvoice', {
@@ -389,18 +482,44 @@ export async function invoiceDelivery(deliveryNo, req) {
     d.invoiceNo = invoiceNo;
     d.invoiceDocNum = invoice.docNum;
   }
-  d.status = 'Dispatched';
   await d.save();
-  await JobCard.updateMany({ jobNo: { $in: d.tyres.map((t) => t.jobNo) } }, { $set: { stage: RT_STAGE.delivered, status: 'Delivered', invoiceNo: d.invoiceNo } });
-
-  const left = await JobCard.countDocuments({ orderNo: d.orderNo, status: { $ne: 'Delivered' } });
-  const order = await RetreadOrder.findOne({ orderNo: d.orderNo });
-  if (order && !left && order.tyres.every((t) => t.received)) {
-    order.status = d.invoiceNo ? 'Invoiced' : 'Delivered';
-    await order.save();
-  }
-  await audit(req, 'Update', `Retread Delivery ${deliveryNo}`,
-    `Dispatched ${d.tyres.length} tyres (${charged.length} retreaded, ${d.tyres.length - charged.length} rejected).${d.invoiceNo ? ` Invoice ${d.invoiceNo} made.` : ' Nothing to charge.'}`,
+  await JobCard.updateMany({ jobNo: { $in: d.tyres.map((t) => t.jobNo) } }, { $set: { invoiceNo: d.invoiceNo } });
+  await settleOrder(d.orderNo);
+  await audit(req, 'Add', `Retread Invoice ${d.invoiceNo}`,
+    `Delivery ${deliveryNo}: ${charged.length} retreaded tyres charged, ${d.tyres.length - charged.length} rejected at zero.`,
     ref('delivery', deliveryNo), d.branch);
   return { delivery: d, invoice };
+}
+
+/** Own-stock order: the finished tyres go into the warehouse as a goods receipt. Rejected casings are closed. */
+export async function receiveToStock(orderNo, input, req) {
+  const order = await RetreadOrder.findOne({ orderNo });
+  if (!order) throw notFound(`Order ${orderNo}`);
+  if (!order.forStock) throw bad(`Order ${orderNo} is for a customer; send its tyres back on a delivery form`);
+  const cards = await JobCard.find({ orderNo, status: { $in: ['Ready', 'Rejected'] }, deliveryNo: null });
+  if (!cards.length) throw bad(`Order ${orderNo} has no tyres ready yet`);
+  const ready = cards.filter((c) => c.status === 'Ready');
+  let gr = null;
+  if (ready.length) {
+    // the material booked on these tyres is the cost of the retreaded stock
+    const issued = new Set(ready.flatMap((c) => c.materials.map((m) => m.goodsIssue)).filter(Boolean));
+    const gis = await InventoryDoc.find({ docType: 'goodsIssue', docNum: { $in: [...issued] } }).select('docNum lines').lean();
+    const costOf = (c) => c.materials.reduce((t, m) => {
+      const line = gis.find((g) => g.docNum === m.goodsIssue)?.lines.find((l) => l.itemCode === m.itemCode);
+      return t + num(m.qty) * num(line?.unitCost);
+    }, 0);
+    const cost = ready.reduce((t, c) => t + costOf(c), 0) / ready.length;
+    gr = await createInventoryDoc('goodsReceipt', {
+      warehouse: order.stockWarehouse, postingDate: input?.postingDate, reference: orderNo,
+      remarks: `Retreaded for own stock: ${ready.map((c) => c.jobNo).join(', ')}`,
+      lines: [{ itemCode: order.stockItem, qty: ready.length, ...(cost > 0 ? { unitCost: Math.round(cost * 100) / 100 } : {}) }],
+    }, req);
+    order.stockReceipt.push(gr.docNum);
+  }
+  await JobCard.updateMany({ jobNo: { $in: cards.map((c) => c.jobNo) } }, { $set: { stage: RT_STAGE.delivered, status: 'Delivered', deliveryNo: gr ? `GR ${gr.docNum}` : 'Rejected' } });
+  await order.save();
+  await settleOrder(orderNo);
+  await audit(req, 'Update', `Retread Order ${orderNo}`,
+    `${ready.length} retreaded tyres received into ${order.stockWarehouse}${gr ? ` on Goods Receipt ${gr.docNum}` : ''}; ${cards.length - ready.length} rejected casings closed.`, ref('order', orderNo), order.branch);
+  return { order, goodsReceipt: gr?.docNum };
 }

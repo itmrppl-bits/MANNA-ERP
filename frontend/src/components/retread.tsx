@@ -12,6 +12,7 @@ export interface RtTyre {
   received: boolean; damage?: string; jobCard?: string;
 }
 export interface RtOrder {
+  forStock?: boolean; stockItem?: string; stockWarehouse?: string; stockReceipt?: number[];
   orderNo: string; branch: string; status: string; customerCode: string; customerName: string; phone?: string;
   orderDate: string; promisedDate: string; collectBy: 'pickup' | 'walkin'; pickupAddress?: string; instructions?: string;
   tyres: RtTyre[];
@@ -33,11 +34,13 @@ export interface JobCard {
   stage: number; status: 'Open' | 'Rejected' | 'Ready' | 'Delivered';
   inspection?: Inspection;
   stageLog?: { stage: string; detail?: string; operator?: string; at: string }[];
+  buffing?: { circumference?: number; width?: number; radius?: number; texture?: string; by?: string; at?: string };
+  materials?: { itemCode: string; description?: string; uom?: string; qty: number; warehouse?: string; goodsIssue?: number; by?: string; at?: string }[];
   curingBatch?: string | null; deliveryNo?: string | null; invoiceNo?: string | null;
 }
 export interface RtDelivery {
   deliveryNo: string; branch: string; orderNo: string; collectionNo?: string; customerCode: string; customerName: string;
-  deliverTo?: string; date: string; vehicle?: string; promisedDate?: string; status: 'Loading' | 'Dispatched';
+  deliverTo?: string; date: string; vehicle?: string; promisedDate?: string; status: 'Loading' | 'Dispatched'; dispatchedAt?: string; dispatchedBy?: string;
   tyres: { jobNo: string; size: string; brand: string; serial: string; pattern?: string; result: string; process: string; rate: number; rejected: boolean; loaded: boolean }[];
   invoiceNo?: string; invoiceDocNum?: number;
 }

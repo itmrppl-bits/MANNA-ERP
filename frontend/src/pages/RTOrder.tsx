@@ -8,11 +8,13 @@ import { useApi } from '../hooks';
 import { PATHS, rtCollect, rtDelivery, rtInvoice, rtJobCard, rtOrder } from '../paths';
 import { useSession } from '../session';
 import type { LookupPartner } from './DocForm';
+import { useStockItems, useWarehouses } from '../components/inventory-live';
+import { invDocView } from '../docs';
 
 interface Line { key: number; size: string; brand: string; serial: string; pattern: string; process: Process }
 interface OrderResponse {
   order: RtOrder;
-  jobCards: { jobNo: string; stage: number; status: string; serial: string }[];
+  jobCards: { jobNo: string; stage: number; status: string; serial: string; deliveryNo?: string | null }[];
   deliveries: { deliveryNo: string; status: string; invoiceNo?: string; date: string }[];
 }
 
@@ -44,6 +46,11 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
   const editable = !o ? session.can('rt', 'Add') : (o.status === 'Planned' || o.status === 'Draft') && session.can('rt', 'Update');
 
   const customers = useApi<{ rows: LookupPartner[] }>(editable ? '/lookup/partners?type=customer' : null);
+  const [forStock, setForStock] = useState(!!o?.forStock);
+  const [stockItem, setStockItem] = useState(o?.stockItem ?? '');
+  const [stockWarehouse, setStockWarehouse] = useState(o?.stockWarehouse ?? '');
+  const stockItems = useStockItems(editable && forStock);
+  const warehouses = useWarehouses(editable && forStock);
   const [customerCode, setCustomerCode] = useState(o?.customerCode ?? '');
   const [phone, setPhone] = useState(o?.phone ?? '');
   const [orderDate, setOrderDate] = useState(o ? ymd(o.orderDate) : todayYmd());
@@ -68,7 +75,7 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
     setPickupAddress((v) => v || bp.shipTo || '');
   }, [bp, o]);
 
-  const rateOf = (l: Line, i: number) => (editable ? rates.data?.rates[l.process] : o?.tyres[i]?.rate) ?? 0;
+  const rateOf = (l: Line, i: number) => (forStock ? 0 : (editable ? rates.data?.rates[l.process] : o?.tyres[i]?.rate) ?? 0);
   const filled = lines.filter((l) => l.size.trim());
   const cold = filled.filter((l) => l.process === 'Cold').length;
   const sub = lines.reduce((t, l, i) => (l.size.trim() ? t + rateOf(l, i) : t), 0);
@@ -81,7 +88,7 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
     if (busy) return;
     setBusy(true);
     setError(null);
-    const body = { customerCode, phone, orderDate, promisedDate, collectBy, pickupAddress, instructions, tyres: filled.map(({ size, brand, serial, pattern, process }) => ({ size, brand, serial, pattern, process })) };
+    const body = { forStock, stockItem, stockWarehouse, customerCode, phone, orderDate, promisedDate, collectBy, pickupAddress, instructions, tyres: filled.map(({ size, brand, serial, pattern, process }) => ({ size, brand, serial, pattern, process })) };
     try {
       const res = o ? await api.put<{ order: RtOrder }>(`/retread/orders/${o.orderNo}`, body) : await api.post<{ order: RtOrder }>('/retread/orders', body);
       toast.ok(o ? `Order ${res.order.orderNo} saved.` : `Order ${res.order.orderNo} added. ${res.order.tyres.length} tyres to collect.`);
@@ -125,6 +132,23 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
     return (<><PageHeader title={title} crumbs={crumbs} /><Loading label="Getting customers…" /></>);
   }
 
+  const toStock = !!o?.forStock && !!saved && session.can('rt', 'Update') && saved.jobCards.some((j) => (j.status === 'Ready' || j.status === 'Rejected') && !j.deliveryNo);
+
+  async function receiveToStock() {
+    if (!o || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.post<{ goodsReceipt?: number }>(`/retread/orders/${o.orderNo}/to-stock`);
+      toast.ok(res.goodsReceipt ? `Received into ${o.stockWarehouse} on Goods Receipt ${res.goodsReceipt}.` : 'Rejected casings closed. Nothing went into stock.');
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof ApiError ? e : new ApiError(0, 'Something went wrong. Try again.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const toCollect = !!o && o.status !== 'Cancelled' && o.tyres.some((t) => !t.received) && session.can('rt', 'Update');
 
   return (
@@ -137,7 +161,8 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
           {o && <button className="btn2" type="button" onClick={() => window.print()}>Print order form</button>}
           {o && editable && <button className="btn2" type="button" style={{ color: 'var(--danger-ink)' }} disabled={busy} onClick={() => setConfirmCancel(true)}>Cancel order</button>}
           {o && editable && <button className="btn2" type="button" disabled={busy} onClick={() => save('stay')}>{busy ? 'Saving…' : 'Save changes'}</button>}
-          {!o && <button className="btn" type="button" disabled={busy || !customerCode || filled.length === 0} onClick={() => save('collect')}>{busy ? 'Saving…' : 'Save and plan collection'}</button>}
+          {!o && <button className="btn" type="button" disabled={busy || (forStock ? !stockItem || !stockWarehouse : !customerCode) || filled.length === 0} onClick={() => save('collect')}>{busy ? 'Saving…' : 'Save and plan collection'}</button>}
+          {toStock && <button className="btn" type="button" disabled={busy} onClick={receiveToStock}>{busy ? 'Working…' : 'Receive into stock'}</button>}
           {toCollect && <Link className="btn" to={rtCollect(o.orderNo)}>{o.slip?.no ? 'Receive the rest' : 'Collect tyres'}</Link>}
         </>}
       />
@@ -152,6 +177,43 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
       )}
 
       <section className="card" style={{ padding: '20px 24px', display: 'flex', flexWrap: 'wrap', gap: '16px 20px' }}>
+        <div style={{ flex: '1 1 100%' }}>
+          <span className="lbl">Retread for</span>
+          <div role="group" aria-label="Retread for" style={{ display: 'inline-flex', gap: 2, background: 'var(--line-soft)', borderRadius: 7, padding: 2 }}>
+            {([[false, 'A customer'], [true, 'Our own stock']] as [boolean, string][]).map(([v, label]) => (
+              <button key={label} type="button" aria-pressed={forStock === v} disabled={!editable || (!!o && o.forStock !== v)} onClick={() => setForStock(v)}
+                style={{ height: 32, padding: '0 14px', border: 0, borderRadius: 5, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: editable && !o ? 'pointer' : 'default',
+                  ...(forStock === v ? { background: 'var(--accent)', color: 'var(--on-accent)' } : { background: 'transparent', color: 'var(--label)' }) }}>{label}</button>
+            ))}
+          </div>
+        </div>
+        {forStock && (
+          <>
+            <div style={{ flex: '2 1 280px' }}>
+              <label className="lbl" htmlFor="si">Goes into stock as item</label>
+              {editable && stockItems.data ? (
+                <Picker id="si" value={stockItem} height={40} invalid={!!fieldError('stockItem')} placeholder="Retreaded tyre item"
+                  options={stockItems.data.rows.map((i) => ({ value: i.code, label: i.name, note: i.code }))} onPick={setStockItem} />
+              ) : <div className="in" style={{ display: 'flex', alignItems: 'center', background: 'var(--ground)' }}>{o?.stockItem || '…'}</div>}
+              {fieldError('stockItem') && <div className="field-err">{fieldError('stockItem')}</div>}
+            </div>
+            <div style={{ flex: '1 1 200px' }}>
+              <label className="lbl" htmlFor="sw">Into warehouse</label>
+              <select id="sw" className="in" value={stockWarehouse} disabled={!editable} aria-invalid={!!fieldError('stockWarehouse') || undefined} onChange={(e) => setStockWarehouse(e.target.value)}>
+                <option value="">Choose…</option>
+                {(warehouses.data?.rows ?? (o?.stockWarehouse ? [{ code: o.stockWarehouse, name: '', branch: '' }] : [])).filter((w) => w.active !== false).map((w) => <option key={w.code} value={w.code}>{w.code}{w.name ? ` – ${w.name}` : ''}</option>)}
+              </select>
+              {fieldError('stockWarehouse') && <div className="field-err">{fieldError('stockWarehouse')}</div>}
+            </div>
+            {o?.stockReceipt?.length ? (
+              <div style={{ flex: '1 1 200px', fontSize: 14 }}>
+                <span className="lbl">Received on</span>
+                {o.stockReceipt.map((n) => <div key={n}><Link to={invDocView('goodsReceipt', n)} style={{ fontWeight: 600 }}>Goods Receipt {n}</Link></div>)}
+              </div>
+            ) : null}
+          </>
+        )}
+        {!forStock && <>
         <div style={{ flex: '2 1 280px' }}>
           <label className="lbl" htmlFor="cu">Customer</label>
           {editable && customers.data ? (
@@ -179,6 +241,13 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
             <input id="pa" className="in" value={pickupAddress} readOnly={!editable} aria-invalid={!!fieldError('pickupAddress') || undefined} onChange={(e) => setPickupAddress(e.target.value)} />
             {fieldError('pickupAddress') && <div className="field-err">{fieldError('pickupAddress')}</div>}
           </div>
+        )}
+        </>}
+        {forStock && (
+          <>
+            <div style={{ flex: '1 1 160px' }}><label className="lbl" htmlFor="od">Order date</label><input id="od" className="in" type="date" value={orderDate} readOnly={!editable} onChange={(e) => setOrderDate(e.target.value)} /></div>
+            <div style={{ flex: '1 1 160px' }}><label className="lbl" htmlFor="pd">Wanted by</label><input id="pd" className="in" type="date" value={promisedDate} min={orderDate} readOnly={!editable} onChange={(e) => setPromisedDate(e.target.value)} /></div>
+          </>
         )}
       </section>
 
