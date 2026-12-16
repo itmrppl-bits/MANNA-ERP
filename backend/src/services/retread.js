@@ -5,9 +5,10 @@ import {
 import { bad, notFound, num, qtyText, toDate, today } from '../lib/util.js';
 import { nextSlip } from './numbering.js';
 import { audit } from './audit.js';
-import { copyDraft, createDocument } from './documents.js';
+import { copyDraft, createDocument, leadBecomesCustomer } from './documents.js';
 import { createInventoryDoc } from './inventory.js';
 import { hasBom, openProductionFor, startProduction, stockOf } from './replenish.js';
+import { assertAvailable } from './stock.js';
 
 /** the customer code an own-stock order carries */
 export const OWN_STOCK = 'OWN-STOCK';
@@ -46,7 +47,7 @@ export async function saveOrder(input, req, orderNo) {
     bp = { code: OWN_STOCK, name: 'Own stock', active: true, branch: wh.branch };
     stock = { stockItem: item.code, stockWarehouse: wh.code };
   } else {
-    bp = await BusinessPartner.findOne({ code: String(input.customerCode || '').trim(), type: 'customer' }).lean();
+    bp = await BusinessPartner.findOne({ code: String(input.customerCode || '').trim(), type: { $in: ['customer', 'lead'] } }).lean();
     if (!bp) throw bad('Choose a customer', { field: 'customerCode' });
     if (!bp.active) throw bad(`${bp.code} – ${bp.name} is switched off`, { field: 'customerCode' });
   }
@@ -99,6 +100,7 @@ export async function saveOrder(input, req, orderNo) {
   }
   const no = await nextSlip('RO');
   const order = await RetreadOrder.create({ orderNo: no, status: 'Planned', ...fields, createdBy: req.user.username });
+  if (bp.type === 'lead') await leadBecomesCustomer(bp.code, `Retread Order ${no}`, req);
   const cold = tyres.filter((t) => t.process === 'Cold').length;
   await audit(req, 'Add', `Retread Order ${no}`, `${tyres.length} tyres for ${bp.name} (${cold} cold, ${tyres.length - cold} hot).`, ref('order', no), order.branch);
   return order;
@@ -320,54 +322,81 @@ export async function stepBackJobCard(jobNo, req) {
 /* ------------------------------------------------------------- materials */
 
 /** Material used on a tyre (tread rubber, cushion gum, cement, patches). Posted at once as a goods issue. */
+/** Warehouses material may come from: the job card's branch, never a damaged-goods store. */
+const isDamaged = (w) => /DAMAGE|SCRAP|REJECT/i.test(`${w.code} ${w.name || ''}`);
+const STORE_ORDER = [/PROD/i, /MAIN/i];
+const storeRank = (code) => { const i = STORE_ORDER.findIndex((r) => r.test(code)); return i < 0 ? STORE_ORDER.length : i; };
+
+/** The store a material row is taken from: the production floor first, then the main store, then any other with enough stock. */
+export function pickStore(item, qty, warehouses) {
+  const usable = warehouses.filter((w) => !isDamaged(w)).sort((a, b) => storeRank(a.code) - storeRank(b.code));
+  const has = (w) => stockOf(item, w.code).inStock;
+  const need = qty > 0 ? qty : 1e-9;
+  return (usable.find((w) => has(w) >= need) || usable.find((w) => has(w) > 0) || usable[0])?.code || '';
+}
+
 export async function addMaterials(jobNo, input, req) {
   const jc = await loadCard(jobNo);
   if (jc.status === 'Delivered') throw bad(`Job Card ${jobNo} is delivered; its material can no longer be changed`);
   if (jc.status === 'Rejected') throw bad(`Job Card ${jobNo} was rejected at inspection; no material goes on it`);
   if (jc.stage < RT_STAGE.buffing) throw bad('Material is booked once the tyre has passed inspection');
-  const lines = (Array.isArray(input.lines) ? input.lines : []).filter((l) => l && String(l.itemCode || '').trim())
-    .map((l) => ({ itemCode: String(l.itemCode).trim(), qty: num(l.qty) }));
-  if (!lines.length) throw bad('Add at least one material row');
-  const warehouse = String(input.warehouse || '').trim();
+  const raw = (Array.isArray(input.lines) ? input.lines : []).filter((l) => l && String(l.itemCode || '').trim());
+  if (!raw.length) throw bad('Add at least one material row');
+
+  const items = new Map((await Item.find({ code: { $in: raw.map((l) => String(l.itemCode).trim()) } }).lean()).map((i) => [i.code, i]));
+  const stores = await Warehouse.find({ active: true, ...(jc.branch ? { branch: jc.branch } : {}) }).lean();
+  const known = new Set(stores.map((w) => w.code));
+  // each row from its own warehouse: the one typed, else the store that has it (the old single "warehouse" still works)
+  const lines = raw.map((l, i) => {
+    const itemCode = String(l.itemCode).trim();
+    const qty = num(l.qty);
+    const asked = String(l.warehouse || input.warehouse || '').trim();
+    if (asked && !known.has(asked)) throw bad(`Row ${i + 1}: ${asked} is not a ${jc.branch || ''} warehouse`.replace('  ', ' '), { rows: { [i + 1]: { warehouse: 'Choose a warehouse of this branch' } } });
+    const store = stores.find((w) => w.code === asked);
+    if (store && isDamaged(store)) throw bad(`Row ${i + 1}: material for production cannot come from ${store.code} (${store.name || 'damaged goods'})`, { rows: { [i + 1]: { warehouse: 'Not from damaged goods' } } });
+    return { itemCode, qty, warehouse: asked || pickStore(items.get(itemCode), qty, stores) };
+  });
 
   // a row with too little stock, of an item made here, waits for a production order instead of failing
-  const items = new Map((await Item.find({ code: { $in: lines.map((l) => l.itemCode) } }).lean()).map((i) => [i.code, i]));
-  const now = lines.filter((l) => !(l.qty > 0) || !items.get(l.itemCode)?.inventoryItem || stockOf(items.get(l.itemCode), warehouse).inStock >= l.qty);
-  const short = lines.filter((l) => !now.includes(l));
+  const enough = (l) => !(l.qty > 0) || !items.get(l.itemCode)?.inventoryItem || stockOf(items.get(l.itemCode), l.warehouse).inStock >= l.qty;
+  const now = [];
   const wait = [];
-  for (const l of short) {
-    if (!(await hasBom(l.itemCode))) now.push(l); // cannot be made here: the goods issue says what is missing
+  for (const l of lines) {
+    if (enough(l) || !(await hasBom(l.itemCode))) now.push(l); // a bought item that is short: the goods issue says what is missing
     else wait.push(l);
   }
+  // check every store before posting anything, so a booking never goes half through
+  await assertAvailable(now.map((l) => ({ itemCode: l.itemCode, warehouse: l.warehouse, qty: l.qty })));
 
-  let gi = null;
   const at = new Date();
-  if (now.length) {
-    gi = await createInventoryDoc('goodsIssue', {
-      warehouse, postingDate: input.postingDate, reason: `Material for retread Job Card ${jobNo}`, reference: jobNo,
-      remarks: `${jc.size} ${jc.brand || ''} serial ${jc.serial} · ${jc.customerName}`.trim(), lines: now,
+  const issues = [];
+  for (const wh of [...new Set(now.map((l) => l.warehouse))]) {
+    const gi = await createInventoryDoc('goodsIssue', {
+      warehouse: wh, postingDate: input.postingDate, reason: `Material for retread Job Card ${jobNo}`, reference: jobNo,
+      remarks: `${jc.size} ${jc.brand || ''} serial ${jc.serial} · ${jc.customerName}`.trim(),
+      lines: now.filter((l) => l.warehouse === wh).map(({ itemCode, qty }) => ({ itemCode, qty })),
     }, req);
+    issues.push(gi);
     for (const l of gi.lines) jc.materials.push({ itemCode: l.itemCode, description: l.description, uom: l.uom, qty: l.qty, warehouse: gi.warehouse, goodsIssue: gi.docNum, status: 'issued', by: req.user.name, at });
   }
   const started = [];
   for (const l of wait) {
     const item = items.get(l.itemCode);
-    const s = stockOf(item, warehouse);
-    let po = await openProductionFor(l.itemCode, warehouse);
+    const s = stockOf(item, l.warehouse);
+    let po = await openProductionFor(l.itemCode, l.warehouse);
     if (!po) {
       const qty = l.qty - s.inStock + (s.reorderAt > 0 ? s.reorderAt : 0);
-      po = await startProduction(l.itemCode, warehouse, qty,
-        `Job Card ${jobNo} needs ${qtyText(l.qty)} ${item.uom} ${item.name} and ${warehouse} has ${qtyText(s.inStock)}.`, req);
+      po = await startProduction(l.itemCode, l.warehouse, qty,
+        `Job Card ${jobNo} needs ${qtyText(l.qty)} ${item.uom} ${item.name} and ${l.warehouse} has ${qtyText(s.inStock)}.`, req);
       started.push(po.docNum);
     }
-    jc.materials.push({ itemCode: l.itemCode, description: item.name, uom: item.uom, qty: l.qty, warehouse, status: 'waiting', productionOrder: po.docNum, by: req.user.name, at });
+    jc.materials.push({ itemCode: l.itemCode, description: item.name, uom: item.uom, qty: l.qty, warehouse: l.warehouse, status: 'waiting', productionOrder: po.docNum, by: req.user.name, at });
   }
   await jc.save();
-  const parts = [];
-  if (gi) parts.push(`booked on Goods Issue ${gi.docNum}: ${gi.lines.map((l) => `${l.qty} ${l.uom || ''} ${l.itemCode}`.replace(/  +/g, ' ')).join(', ')}`);
+  const parts = issues.map((gi) => `Goods Issue ${gi.docNum} from ${gi.warehouse}: ${gi.lines.map((l) => `${l.qty} ${l.uom || ''} ${l.itemCode}`.replace(/  +/g, ' ')).join(', ')}`);
   if (wait.length) parts.push(`waiting for production: ${wait.map((l) => `${l.qty} ${l.itemCode} (Production Order ${jc.materials.find((m) => m.itemCode === l.itemCode && m.status === 'waiting')?.productionOrder})`).join(', ')}`);
-  await audit(req, 'Update', `Job Card ${jobNo}`, `Material ${parts.join('; ')}.`, ref('job', jobNo), jc.branch);
-  return { card: jc, goodsIssue: gi?.docNum, waiting: wait.length, started };
+  await audit(req, 'Update', `Job Card ${jobNo}`, `Material booked: ${parts.join('; ')}.`, ref('job', jobNo), jc.branch);
+  return { card: jc, goodsIssue: issues[0]?.docNum, goodsIssues: issues.map((g) => ({ docNum: g.docNum, warehouse: g.warehouse })), waiting: wait.length, started };
 }
 
 /** A tyre cannot move on while material for it is still being made. */

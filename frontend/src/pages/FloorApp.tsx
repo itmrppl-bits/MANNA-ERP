@@ -284,9 +284,9 @@ function Material({ card, busy, run }: { card: JobCard; busy: boolean; run: (fn:
         <>
           {items.data ? <Picker value={item} height={56} ariaLabel="Material" placeholder="Material (type to search)" options={items.data.rows.map((i) => ({ value: i.code, label: i.name, note: i.uom }))} onPick={setItem} /> : <div style={{ display: 'flex', gap: 8 }}><Spinner /> Getting items…</div>}
           <input className="in" style={big} inputMode="decimal" placeholder="Quantity" aria-label="Quantity" value={qty} onChange={(e) => setQty(e.target.value)} />
-          <div style={{ fontSize: 14, color: 'var(--muted)' }}>Taken out of {wh || '…'}</div>
-          <button type="button" className="btn" style={big} disabled={busy || !item || !qty || !wh}
-            onClick={() => run(() => api.post(`/retread/job-cards/${card.jobNo}/materials`, { warehouse: wh, lines: [{ itemCode: item, qty }] }), 'Material booked. If there was no stock, a production order is making it.', false)}>
+          <div style={{ fontSize: 14, color: 'var(--muted)' }}>Taken from the store that has it{wh ? ` (production floor first: ${wh})` : ''}</div>
+          <button type="button" className="btn" style={big} disabled={busy || !item || !qty}
+            onClick={() => run(() => api.post(`/retread/job-cards/${card.jobNo}/materials`, { lines: [{ itemCode: item, qty }] }), 'Material booked. If there was no stock, a production order is making it.', false)}>
             Book material
           </button>
         </>

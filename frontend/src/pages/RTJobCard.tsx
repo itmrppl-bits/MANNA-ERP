@@ -3,11 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { Async, Banner, ErrorBox, PageHeader, TableBox, Tag, useToast } from '../components/ui';
 import { CardHead, Pairs, ProcTag, STAGE, Workflow, cardState, mono, pairLabel, tick, type Inspection, type JobCard } from '../components/retread';
-import { fmtDate, fmtDateTime, inr } from '../format';
+import { fmtDate, fmtDateTime, inr, qty } from '../format';
 import { useApi } from '../hooks';
 import { PATHS, productionOrder, rtCollect, rtDelivery, rtInvoice, rtOrder } from '../paths';
 import { useSession } from '../session';
-import { useStockItems, useWarehouses } from '../components/inventory-live';
+import { stockIn, toNum, useStockItems, useWarehouses, type LookupItem, type Warehouse } from '../components/inventory-live';
 import { Picker } from '../components/ui';
 import { invDocView } from '../docs';
 
@@ -223,33 +223,50 @@ function Card({ card, stages, reload }: { card: JobCard; stages: string[]; reloa
   );
 }
 
-interface MatRow { key: number; itemCode: string; qty: string }
+interface MatRow { key: number; itemCode: string; qty: string; warehouse: string }
 let mseq = 0;
+const blankRow = (): MatRow => ({ key: ++mseq, itemCode: '', qty: '', warehouse: '' });
 
-/** Material used on this tyre. Each "Book material" posts a goods issue out of the chosen warehouse. */
+/** Material is never taken for production from a damaged-goods store. */
+const isDamaged = (w: Warehouse) => /DAMAGE|SCRAP|REJECT/i.test(`${w.code} ${w.name || ''}`);
+const storeRank = (code: string) => { const i = [/PROD/i, /MAIN/i].findIndex((r) => r.test(code)); return i < 0 ? 2 : i; };
+
+/** The store a row comes from unless one is chosen: production floor, then main store, then any other with enough stock (as the server picks). */
+function autoStore(item: LookupItem | undefined, qty: number, stores: Warehouse[]): string {
+  const has = (w: Warehouse) => stockIn(item, w.code);
+  const need = qty > 0 ? qty : 1e-9; // before the quantity is typed: any store that has it
+  return (stores.find((w) => has(w) >= need) || stores.find((w) => has(w) > 0) || stores[0])?.code || '';
+}
+
+/** Material used on this tyre. Each row comes from the store that has it; booking posts one goods issue per store. */
 function Materials({ card, canWork, reload }: { card: JobCard; canWork: boolean; reload: () => void }) {
   const toast = useToast();
   const items = useStockItems(canWork);
   const warehouses = useWarehouses(canWork);
-  const [warehouse, setWarehouse] = useState('');
-  const [rows, setRows] = useState<MatRow[]>([{ key: ++mseq, itemCode: '', qty: '' }]);
+  const [rows, setRows] = useState<MatRow[]>([blankRow()]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const used = card.materials ?? [];
-  const list = warehouses.data?.rows.filter((w) => w.active !== false && (!card.branch || w.branch === card.branch)) ?? [];
-  // material is drawn from the production floor store when there is one
-  const wh = warehouse || (list.find((w) => /PROD/i.test(w.code)) ?? list.find((w) => /MAIN/i.test(w.code)) ?? list[0])?.code || '';
+  const stores = (warehouses.data?.rows ?? [])
+    .filter((w) => w.active !== false && (!card.branch || w.branch === card.branch) && !isDamaged(w))
+    .sort((a, b) => storeRank(a.code) - storeRank(b.code));
+  const itemOf = (code: string) => items.data?.rows.find((i) => i.code === code);
+  const storeOf = (r: MatRow) => r.warehouse || autoStore(itemOf(r.itemCode), toNum(r.qty), stores);
+  const setRow = (key: number, patch: Partial<MatRow>) => setRows(rows.map((x) => (x.key === key ? { ...x, ...patch } : x)));
 
   async function book() {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await api.post<{ goodsIssue?: number; waiting: number; started: number[] }>(`/retread/job-cards/${card.jobNo}/materials`, { warehouse: wh, lines: rows.filter((r) => r.itemCode).map((r) => ({ itemCode: r.itemCode, qty: r.qty })) });
+      const res = await api.post<{ goodsIssues?: { docNum: number; warehouse: string }[]; waiting: number; started: number[] }>(`/retread/job-cards/${card.jobNo}/materials`, {
+        lines: rows.filter((r) => r.itemCode).map((r) => ({ itemCode: r.itemCode, qty: r.qty, warehouse: storeOf(r) })),
+      });
+      const gis = (res.goodsIssues ?? []).map((g) => `Goods Issue ${g.docNum} (${g.warehouse})`).join(', ');
       toast.ok(res.waiting
-        ? `${res.goodsIssue ? `Goods Issue ${res.goodsIssue} made. ` : ''}Not enough stock for ${res.waiting} item${res.waiting > 1 ? 's' : ''}: ${res.started.length ? `Production Order ${res.started.join(', ')} started` : 'waiting for the production order already running'}. The tyre waits until it is made.`
-        : 'Material booked and taken out of stock.');
-      setRows([{ key: ++mseq, itemCode: '', qty: '' }]);
+        ? `${gis ? `${gis} made. ` : ''}Not enough stock for ${res.waiting} item${res.waiting > 1 ? 's' : ''}: ${res.started.length ? `Production Order ${res.started.join(', ')} started` : 'waiting for the production order already running'}. The tyre waits until it is made.`
+        : `Material booked and taken out of stock: ${gis}.`);
+      setRows([blankRow()]);
       reload();
     } catch (e) {
       setError(e instanceof ApiError ? e : new ApiError(0, 'Something went wrong. Nothing was booked; try again.'));
@@ -261,7 +278,7 @@ function Materials({ card, canWork, reload }: { card: JobCard; canWork: boolean;
 
   return (
     <section className="card" style={{ overflow: 'hidden' }}>
-      <CardHead title="Material used" note={canWork ? 'Tread rubber, cushion gum, cement, patches. Booking takes it out of stock.' : undefined} />
+      <CardHead title="Material used" note={canWork ? 'Tread rubber, cushion gum, cement, patches. Each row is taken from the store that has it.' : undefined} />
       {used.length > 0 && (
         <TableBox>
           <table>
@@ -287,30 +304,41 @@ function Materials({ card, canWork, reload }: { card: JobCard; canWork: boolean;
       {canWork && (
         <div className="no-print" style={{ padding: '14px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {error && !error.details?.rows && <ErrorBox error={error} />}
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <label className="lbl" htmlFor="mw" style={{ margin: 0 }}>From warehouse</label>
-            <select id="mw" className="in" style={{ height: 34, width: 220 }} value={wh} onChange={(e) => setWarehouse(e.target.value)}>
-              {list.map((w) => <option key={w.code} value={w.code}>{w.code} – {w.name}</option>)}
-            </select>
-          </div>
-          {rows.map((r, i) => (
-            <div key={r.key} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-              <div style={{ flex: '1 1 320px' }}>
-                {items.data ? <Picker id={`mi${r.key}`} value={r.itemCode} height={34} invalid={!!rowErr(i + 1, 'itemCode')} placeholder="Material item"
-                  options={items.data.rows.map((it) => ({ value: it.code, label: it.name, note: `${it.code} · ${it.uom}` }))} onPick={(v) => setRows(rows.map((x) => (x.key === r.key ? { ...x, itemCode: v } : x)))} /> : <div className="in" style={{ height: 34 }}>Getting items…</div>}
-                {rowErr(i + 1, 'itemCode') && <div className="field-err">{rowErr(i + 1, 'itemCode')}</div>}
+          {rows.map((r, i) => {
+            const item = itemOf(r.itemCode);
+            const wh = storeOf(r);
+            const have = item ? stockIn(item, wh) : 0;
+            const want = toNum(r.qty);
+            return (
+              <div key={r.key} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                <div style={{ flex: '1 1 300px' }}>
+                  {items.data ? <Picker id={`mi${r.key}`} value={r.itemCode} height={34} invalid={!!rowErr(i + 1, 'itemCode')} placeholder="Material item"
+                    options={items.data.rows.map((it) => ({ value: it.code, label: it.name, note: `${it.code} · ${it.uom}` }))} onPick={(v) => setRow(r.key, { itemCode: v, warehouse: '' })} /> : <div className="in" style={{ height: 34 }}>Getting items…</div>}
+                  {rowErr(i + 1, 'itemCode') && <div className="field-err">{rowErr(i + 1, 'itemCode')}</div>}
+                </div>
+                <div>
+                  <input className="in" style={{ height: 34, width: 100 }} inputMode="decimal" placeholder="Qty" aria-label={`Material ${i + 1} quantity`} value={r.qty} aria-invalid={!!rowErr(i + 1, 'qty') || undefined} onChange={(e) => setRow(r.key, { qty: e.target.value })} />
+                  {rowErr(i + 1, 'qty') && <div className="field-err">{rowErr(i + 1, 'qty')}</div>}
+                </div>
+                <div style={{ minWidth: 200 }}>
+                  <select className="in" style={{ height: 34, width: 200 }} aria-label={`Material ${i + 1} from warehouse`} value={wh} onChange={(e) => setRow(r.key, { warehouse: e.target.value })}>
+                    {stores.map((w) => <option key={w.code} value={w.code}>{w.code}{item ? ` – ${qty(stockIn(item, w.code))} ${item.uom}` : ` – ${w.name}`}</option>)}
+                  </select>
+                  {item && (
+                    <div style={{ fontSize: 12, marginTop: 3, color: want > have ? '#B45309' : 'var(--muted)' }}>
+                      {want > have ? `Only ${qty(have)} ${item.uom} in ${wh}` : `${qty(have)} ${item.uom} in ${wh}`}
+                    </div>
+                  )}
+                  {rowErr(i + 1, 'warehouse') && <div className="field-err">{rowErr(i + 1, 'warehouse')}</div>}
+                </div>
+                <button type="button" className="tb" aria-label={`Remove material ${i + 1}`} style={{ width: 34, height: 34 }} onClick={() => setRows(rows.length > 1 ? rows.filter((x) => x.key !== r.key) : [blankRow()])}>✕</button>
               </div>
-              <div>
-                <input className="in" style={{ height: 34, width: 110 }} inputMode="decimal" placeholder="Qty" aria-label={`Material ${i + 1} quantity`} value={r.qty} aria-invalid={!!rowErr(i + 1, 'qty') || undefined} onChange={(e) => setRows(rows.map((x) => (x.key === r.key ? { ...x, qty: e.target.value } : x)))} />
-                {rowErr(i + 1, 'qty') && <div className="field-err">{rowErr(i + 1, 'qty')}</div>}
-              </div>
-              <button type="button" className="tb" aria-label={`Remove material ${i + 1}`} style={{ width: 34, height: 34 }} onClick={() => setRows(rows.length > 1 ? rows.filter((x) => x.key !== r.key) : [{ key: ++mseq, itemCode: '', qty: '' }])}>✕</button>
-            </div>
-          ))}
+            );
+          })}
           {error?.details?.rows && <div className="field-err">{error.message}</div>}
           <div style={{ display: 'flex', gap: 10 }}>
-            <button type="button" className="btn2" onClick={() => setRows([...rows, { key: ++mseq, itemCode: '', qty: '' }])}>+ Add material</button>
-            <button type="button" className="btn" disabled={busy || !wh || !rows.some((r) => r.itemCode)} onClick={book}>{busy ? 'Booking…' : 'Book material'}</button>
+            <button type="button" className="btn2" onClick={() => setRows([...rows, blankRow()])}>+ Add material</button>
+            <button type="button" className="btn" disabled={busy || !stores.length || !rows.some((r) => r.itemCode)} onClick={book}>{busy ? 'Booking…' : 'Book material'}</button>
           </div>
         </div>
       )}

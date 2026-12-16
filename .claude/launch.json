@@ -1,7 +1,8 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "manna-erp-api", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "backend", "run", "dev"], "port": 5000 },
+    { "name": "manna-erp-api", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "backend", "run", "dev"], "port": 5000, "env": { "CORS_ORIGIN": "http://127.0.0.1:8080,http://localhost:8080,http://localhost:8090" } },
+    { "name": "manna-floor-web", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8090", "--bind", "localhost", "--directory", "mobile/manna_floor/build/web"], "port": 8090 },
     { "name": "manna-erp", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "frontend", "run", "dev"], "port": 8080 }
   ]
 }

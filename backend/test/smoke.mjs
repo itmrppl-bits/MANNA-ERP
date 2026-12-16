@@ -163,10 +163,11 @@ async function main() {
     console.log(`${okFa ? 'ok  ' : 'FAIL'} fixed asset ${fa?.code}: ${mine.length} months × ₹${mine[0]?.amount}, book value ₹${faAfter?.bookValue}; sold for ₹1,00,000, ${sold?.disposal?.gainLoss < 0 ? 'loss' : 'gain'} ₹${Math.abs(sold?.disposal?.gainLoss ?? 0)}`);
     // a lead's quotation: a sales order for the lead is refused with the lead's code, so the form can offer "Make customer"
     const leadQ = (await post('/docs/quotation', { bpCode: 'L40003', lines: [{ itemCode: 'ITM-3105', qty: 1, price: 900 }] }, { expect: 201 })).doc;
-    const leadErr = await post('/docs/salesOrder', { bpCode: 'L40003', lines: [{ itemCode: 'ITM-3105', qty: 1, price: 900 }] }, { expect: 400 });
-    const okLead = !!leadQ && leadErr?.details?.lead === 'L40003';
+    const leadSo = (await post('/docs/salesOrder', { bpCode: 'L40003', lines: [{ itemCode: 'ITM-3105', qty: 1, price: 900 }] }, { expect: 201 })).doc;
+    const leadNow = (await get('/lookup/partners?type=sales')).rows.find((p) => p.code === 'L40003');
+    const okLead = !!leadQ && !!leadSo && leadNow?.type === 'customer';
     if (!okLead) failed += 1;
-    console.log(`${okLead ? 'ok  ' : 'FAIL'} lead quotation ${leadQ?.docNum}; order for the lead refused with lead ${leadErr?.details?.lead}`);
+    console.log(`${okLead ? 'ok  ' : 'FAIL'} lead quotation ${leadQ?.docNum}; first order ${leadSo?.docNum} made L40003 a ${leadNow?.type}`);
     // one special order per row of an open sales order
     // a stock-item order of its own (the newest open orders can be retread service orders made at collection)
     const so = (await post('/docs/salesOrder', { bpCode: 'C10014', skipApproval: true, lines: [{ itemCode: 'ITM-3105', qty: 2 }] }, { expect: 201 })).doc;
@@ -289,6 +290,11 @@ async function main() {
     const fgAfter = (await get(`/retread/job-cards/${j1}`)).card.materials.find((m) => m.itemCode === 'FG-ADH20');
     console.log(`     short material: waiting=${short.waiting} on Production Order ${waitRow.productionOrder} (started ${short.started}) → after completion ${fgAfter.status}, GI ${fgAfter.goodsIssue}`);
     if (short.waiting !== 1 || fgAfter.status !== 'issued' || !fgAfter.goodsIssue) { console.log('     ✗ waiting material'); failed += 1; }
+    // each row from the store that has it: cement from the main store, sand from the production floor; never damaged goods
+    await post(`/retread/job-cards/${j1}/materials`, { lines: [{ itemCode: 'ITM-1001', qty: 1, warehouse: 'KL-DAMAGE' }] }, { expect: 400 });
+    const two = await post(`/retread/job-cards/${j1}/materials`, { lines: [{ itemCode: 'ITM-1001', qty: 1 }, { itemCode: 'RM-SND01', qty: 2 }] });
+    console.log(`     two stores: ${two.goodsIssues.map((g) => `GI ${g.docNum} ${g.warehouse}`).join(', ')}`);
+    if (two.goodsIssues.length !== 2 || !two.goodsIssues.some((g) => g.warehouse === 'KL-PROD') || !two.goodsIssues.some((g) => g.warehouse === 'KL-MAIN')) { console.log('     ✗ material per store'); failed += 1; }
     for (let i = 0; i < 4; i += 1) await post(`/retread/job-cards/${j1}/advance`, { detail: 'smoke', operator: 'Test' });
     await post(`/retread/job-cards/${j2}/advance`);
     await put(`/retread/job-cards/${j2}/inspection`, { decision: 'reject' }, { expect: 400 });
@@ -317,6 +323,14 @@ async function main() {
     await post(`/retread/sales-orders/${roNow.salesOrder}/order`, {}, { expect: 404 });
     console.log(`     Sales Order ${roNow.salesOrder} shows it was made from ${panel.orders.map((o) => o.orderNo)}`);
     if (!panel.orders.some((o) => o.orderNo === ro.orderNo)) { console.log('     ✗ sales order panel'); failed += 1; }
+
+    // a new lead whose tyres a driver picks up: its first Order Form makes it a customer
+    const lead2 = (await post('/business-partners', { type: 'lead', name: 'Smoke Fleet Lead', branch: 'Kerala', state: 'Kerala', priceList: 'Contractor' }, { expect: 201 }));
+    const leadCode = lead2.partner?.code || lead2.bp?.code || lead2.code;
+    await post('/retread/orders', { customerCode: leadCode, collectBy: 'pickup', pickupAddress: 'Yard', driver: { name: 'Anil' }, tyres: [{ size: '10.00 R20', process: 'Cold' }] }, { expect: 201 });
+    const lead2Now = (await get('/lookup/partners?type=sales')).rows.find((p) => p.code === leadCode);
+    console.log(`     lead ${leadCode}: first retread order made it a ${lead2Now?.type}`);
+    if (lead2Now?.type !== 'customer') { console.log('     ✗ lead to customer on order form'); failed += 1; }
 
     // Manna Driver writes the Order Form only; driver, vehicle and damage wait for the office's collection
     const dro = (await post('/retread/orders', { customerCode: 'C10052', collectBy: 'pickup', pickupAddress: 'Yard', driver: { name: 'Anil', vehicle: 'KL 07 AB 1234' },

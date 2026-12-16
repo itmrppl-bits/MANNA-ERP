@@ -45,7 +45,7 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
   const o = saved?.order;
   const editable = !o ? session.can('rt', 'Add') : (o.status === 'Planned' || o.status === 'Draft') && session.can('rt', 'Update');
 
-  const customers = useApi<{ rows: LookupPartner[] }>(editable ? '/lookup/partners?type=customer' : null);
+  const customers = useApi<{ rows: LookupPartner[] }>(editable ? '/lookup/partners?type=sales' : null);
   const [forStock, setForStock] = useState(!!o?.forStock);
   const [stockItem, setStockItem] = useState(o?.stockItem ?? '');
   const [stockWarehouse, setStockWarehouse] = useState(o?.stockWarehouse ?? '');
@@ -225,7 +225,7 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
           <label className="lbl" htmlFor="cu">Customer</label>
           {editable && customers.data && !o?.salesOrder ? (
             <Picker id="cu" value={customerCode} height={40} invalid={!!fieldError('customerCode')} placeholder="Type a name or code"
-              options={customers.data.rows.map((c) => ({ value: c.code, label: c.name, note: c.branch }))} onPick={setCustomerCode} />
+              options={customers.data.rows.map((c) => ({ value: c.code, label: c.name, note: c.type === 'lead' ? 'Lead – becomes a customer' : c.branch }))} onPick={setCustomerCode} />
           ) : <div className="in" style={{ display: 'flex', alignItems: 'center', background: 'var(--ground)' }}>{o?.customerCode} – {o?.customerName}</div>}
           {fieldError('customerCode') && <div className="field-err">{fieldError('customerCode')}</div>}
         </div>

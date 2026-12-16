@@ -157,7 +157,7 @@ function TyreRows({ tyres, setTyres, needSerial, fixed }: { tyres: Tyre[]; setTy
 
 function NewOrderForm({ me, onBack, onSaved }: { me: Me; onBack: () => void; onSaved: () => void }) {
   const toast = useToast();
-  const customers = useApi<{ rows: LookupPartner[] }>('/lookup/partners?type=customer');
+  const customers = useApi<{ rows: LookupPartner[] }>('/lookup/partners?type=sales');
   const [customer, setCustomer] = useState('');
   const [address, setAddress] = useState('');
   const [promised, setPromised] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 3); return d.toISOString().slice(0, 10); });
@@ -196,7 +196,7 @@ function NewOrderForm({ me, onBack, onSaved }: { me: Me; onBack: () => void; onS
       <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
         {error && <ErrorBox error={error} />}
         <label style={{ fontSize: 15 }}>Customer</label>
-        {customers.data ? <Picker value={customer} height={56} ariaLabel="Customer" placeholder="Type the customer's name" options={customers.data.rows.map((c) => ({ value: c.code, label: c.name, note: c.phone || c.branch }))} onPick={setCustomer} />
+        {customers.data ? <Picker value={customer} height={56} ariaLabel="Customer" placeholder="Type the customer's name" options={customers.data.rows.map((c) => ({ value: c.code, label: c.name, note: c.type === 'lead' ? 'New customer (lead)' : c.phone || c.branch }))} onPick={setCustomer} />
           : customers.error ? <ErrorBox error={customers.error} onRetry={customers.reload} /> : <div style={{ display: 'flex', gap: 8 }}><Spinner /> Getting customers…</div>}
         <label style={{ fontSize: 15 }}>Pick-up address
           <textarea className="in" style={{ height: 80, marginTop: 4, padding: '10px 14px', fontSize: 16 }} value={address} onChange={(e) => setAddress(e.target.value)} />

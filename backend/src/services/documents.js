@@ -60,8 +60,8 @@ async function build(type, input, user) {
   const bp = await BusinessPartner.findOne({ code: String(input.bpCode || '').trim() });
   if (!bp) throw bad(`Choose a ${partnerWord}`, { field: 'bpCode' });
   if (!bp.active) throw bad(`${bp.code} – ${bp.name} is switched off. Switch it on under Business Partners first.`, { field: 'bpCode' });
-  if (bp.type !== partnerWord && !(type === 'quotation' && bp.type === 'lead')) {
-    // a lead's quotation becomes an order once the lead is made a customer (the form offers it)
+  // a lead may get a quotation, and its first sales order makes it a customer
+  if (bp.type !== partnerWord && !(bp.type === 'lead' && (type === 'quotation' || type === 'salesOrder'))) {
     if (bp.type === 'lead' && partnerWord === 'customer') throw bad(`${bp.code} – ${bp.name} is a lead. Make it a customer to go on.`, { field: 'bpCode', lead: bp.code });
     throw bad(`${bp.code} – ${bp.name} is not a ${partnerWord}`, { field: 'bpCode' });
   }
@@ -427,6 +427,7 @@ export async function createDocument(type, input, req, { skipApproval = false } 
   data.approvalTemplate = approval?.template;
   const doc = await Document.create(data);
   const label = docLabel(type, doc.docNum);
+  if (type === 'salesOrder' && bp.type === 'lead') await leadBecomesCustomer(bp.code, label, req);
 
   if (approval) {
     await Approval.create({
@@ -443,6 +444,13 @@ export async function createDocument(type, input, req, { skipApproval = false } 
   const shut = closed.length ? ` ${closed.join(', ')} closed.` : '';
   await audit(req, 'Add', label, `${from}${bp.name}, total ${inr(doc.total)}.${shut}`, docRef(type, doc.docNum), doc.branch);
   return doc;
+}
+
+/** A lead's first order makes it a customer (SAP: the lead is converted to a customer). */
+export async function leadBecomesCustomer(code, firstOrder, req) {
+  const bp = await BusinessPartner.findOneAndUpdate({ code, type: 'lead' }, { $set: { type: 'customer' } }, { new: true });
+  if (bp) await audit(req, 'Update', `Partner: ${bp.code}`, `${bp.name} was a lead and is now a customer: first order ${firstOrder}.`, { kind: 'bp', id: bp.code }, bp.branch);
+  return bp;
 }
 
 async function load(type, docNum) {

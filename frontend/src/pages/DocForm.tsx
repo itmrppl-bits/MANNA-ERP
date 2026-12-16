@@ -54,7 +54,7 @@ export default function DocForm({ type }: { type: string }) {
   const isSales = def.side === 'sales';
   const partnerWord = isSales ? 'Customer' : 'Vendor';
 
-  const partners = useApi<{ rows: LookupPartner[] }>(`/lookup/partners${query({ type: type === 'quotation' ? 'sales' : isSales ? 'customer' : 'vendor' })}`);
+  const partners = useApi<{ rows: LookupPartner[] }>(`/lookup/partners${query({ type: type === 'quotation' || type === 'salesOrder' ? 'sales' : isSales ? 'customer' : 'vendor' })}`);
   const items = useApi<{ rows: LookupItem[] }>(`/lookup/items${query({ use: isSales ? 'sales' : 'purchase' })}`);
   const people = useApi<{ rows: { name: string }[] }>('/lookup/people');
 
