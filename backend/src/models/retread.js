@@ -26,7 +26,8 @@ const orderTyreSchema = new Schema({
   received: { type: Boolean, default: false },
   damage: String,
   jobCard: String,
-  /** the Sales Order row this tyre is charged on */
+  /** the Sales Order (and its row) this tyre is charged on */
+  so: Number,
   soLine: Number,
 }, { _id: false });
 
@@ -50,6 +51,8 @@ const retreadOrderSchema = new Schema({
   pickupAddress: String,
   instructions: String,
   tyres: [orderTyreSchema],
+  /** written by a driver in the Manna Driver app: who, and the vehicle the tyres will come on */
+  driver: { name: String, vehicle: String },
   slip: {
     no: String, at: Date, from: String, vehicle: String, driver: String, receivedBy: String,
   },
@@ -90,7 +93,12 @@ const jobCardSchema = new Schema({
     circumference: Number, width: Number, radius: Number, texture: String, by: String, at: Date,
   },
   /** material used on this tyre; each save is posted as a goods issue */
-  materials: [{ _id: false, itemCode: String, description: String, uom: String, qty: Number, warehouse: String, goodsIssue: Number, by: String, at: Date }],
+  materials: [{
+    _id: false, itemCode: String, description: String, uom: String, qty: Number, warehouse: String, goodsIssue: Number, by: String, at: Date,
+    /** issued, or waiting for a production order to make it (no stock when it was booked) */
+    status: { type: String, enum: ['issued', 'waiting'], default: 'issued' },
+    productionOrder: Number,
+  }],
   /** one row per finished shop-floor stage */
   stageLog: [{ _id: false, stage: String, detail: String, operator: String, at: Date }],
   curingBatch: String,

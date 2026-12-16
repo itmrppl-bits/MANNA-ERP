@@ -4,6 +4,7 @@ import { nextDocNum } from './numbering.js';
 import { audit } from './audit.js';
 import { assertAvailable, moveStock } from './stock.js';
 import { ACC, assertPeriodOpen, postJournal } from './finance.js';
+import { refillIfLow } from './replenish.js';
 
 export const inventoryLabel = (type, docNum) => `${INVENTORY_META[type]?.label || type} ${docNum}`;
 
@@ -145,6 +146,11 @@ export async function postInventoryEffects(doc, req) {
         : [{ account: ACC.writeOff, debit: -value }, { account: ACC.inventory, credit: -value }],
       createdBy: req.user.username,
     });
+  }
+
+  // stock that went out and is now below its minimum is made again, when the item has a Bill of Materials
+  if (type === 'goodsIssue' || type === 'transfer') {
+    for (const code of new Set(lines.map((l) => l.itemCode))) await refillIfLow(code, wh.code, req);
   }
 
 }

@@ -8,6 +8,7 @@ import { useAuth } from './session';
 
 import SignIn from './pages/SignIn';
 import FloorApp from './pages/FloorApp';
+import DriverApp from './pages/DriverApp';
 import Dashboard from './pages/Dashboard';
 import Approvals from './pages/Approvals';
 
@@ -75,13 +76,13 @@ function RequireAuth() {
   return <AppLayout />;
 }
 
-/** The plant workers' app: signed in, but without the ERP's menus. */
-function RequireAuthBare() {
+/** The plant workers' and drivers' phone apps: signed in, but without the ERP's menus. */
+function RequireAuthBare({ app = 'floor' }: { app?: 'floor' | 'driver' }) {
   const { status } = useAuth();
   const location = useLocation();
   if (status === 'loading') return <div role="status" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}><Spinner size={22} /> Opening…</div>;
   if (status === 'out') return <Navigate to={PATHS.SignIn} replace state={{ from: location.pathname + location.search }} />;
-  return <FloorApp />;
+  return app === 'driver' ? <DriverApp /> : <FloorApp />;
 }
 
 export default function App() {
@@ -89,6 +90,7 @@ export default function App() {
     <Routes>
       <Route path={PATHS.SignIn} element={<SignIn />} />
       <Route path={PATHS.Floor} element={<RequireAuthBare />} />
+      <Route path={PATHS.Driver} element={<RequireAuthBare app="driver" />} />
       <Route element={<RequireAuth />}>
         <Route index element={<Dashboard />} />
         <Route path={PATHS.Approvals} element={<Approvals />} />

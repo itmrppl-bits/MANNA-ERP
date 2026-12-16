@@ -1,0 +1,14 @@
+{
+  "name": "Manna Driver",
+  "short_name": "Manna Driver",
+  "description": "Pick-up drivers: write the retread Order Form and collect the tyres at the customer.",
+  "start_url": "/driver",
+  "scope": "/driver",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F7FA",
+  "theme_color": "#1E4FC2",
+  "icons": [
+    { "src": "/driver-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

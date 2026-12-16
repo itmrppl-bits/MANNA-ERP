@@ -273,7 +273,11 @@ function Material({ card, busy, run }: { card: JobCard; busy: boolean; run: (fn:
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <h2 style={{ margin: 0, fontSize: 17 }}>Material used</h2>
-      {used.map((m, i) => <div key={i} style={{ fontSize: 15 }}>{m.qty} {m.uom} · {m.description || m.itemCode}</div>)}
+      {used.map((m, i) => (
+        <div key={i} style={{ fontSize: 15 }}>{m.qty} {m.uom} · {m.description || m.itemCode}
+          {m.status === 'waiting' && <div style={{ color: '#92400E', fontWeight: 600 }}>Waiting – being made on Production Order {m.productionOrder}</div>}
+        </div>
+      ))}
       {!used.length && !show && <div style={{ fontSize: 15, color: 'var(--muted)' }}>None booked yet.</div>}
       {!show && <button type="button" className="btn2" style={big} onClick={() => setShow(true)}>+ Book material</button>}
       {show && (
@@ -282,7 +286,7 @@ function Material({ card, busy, run }: { card: JobCard; busy: boolean; run: (fn:
           <input className="in" style={big} inputMode="decimal" placeholder="Quantity" aria-label="Quantity" value={qty} onChange={(e) => setQty(e.target.value)} />
           <div style={{ fontSize: 14, color: 'var(--muted)' }}>Taken out of {wh || '…'}</div>
           <button type="button" className="btn" style={big} disabled={busy || !item || !qty || !wh}
-            onClick={() => run(() => api.post(`/retread/job-cards/${card.jobNo}/materials`, { warehouse: wh, lines: [{ itemCode: item, qty }] }), 'Material booked.', false)}>
+            onClick={() => run(() => api.post(`/retread/job-cards/${card.jobNo}/materials`, { warehouse: wh, lines: [{ itemCode: item, qty }] }), 'Material booked. If there was no stock, a production order is making it.', false)}>
             Book material
           </button>
         </>

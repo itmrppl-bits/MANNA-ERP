@@ -472,7 +472,7 @@ export default function DocView({ type }: { type: string }) {
               </div>
             </section>
 
-            {type === 'salesOrder' && doc.status !== 'cancelled' && doc.status !== 'draft' && session.can('rt', 'View') && <SalesRetread docNum={doc.docNum} open={doc.status === 'open'} />}
+            {type === 'salesOrder' && doc.status !== 'cancelled' && doc.status !== 'draft' && session.can('rt', 'View') && <SalesRetread docNum={doc.docNum} />}
 
             {(d.related.length > 0 || d.journal.length > 0 || (d.production?.length ?? 0) > 0) && (
               <section className="card no-print" style={{ overflow: 'hidden' }}>

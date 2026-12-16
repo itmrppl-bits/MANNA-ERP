@@ -76,7 +76,8 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
   }, [bp, o]);
 
   const rateOf = (l: Line, i: number) => (forStock ? 0 : (editable && !o?.salesOrder ? rates.data?.rates[l.process] : o?.tyres[i]?.rate) ?? 0);
-  const filled = lines.filter((l) => l.size.trim());
+  // a driver's order keeps tyres whose size is still to be read at collection
+  const filled = lines.filter((l) => l.size.trim() || (o?.driver?.name && (l.brand.trim() || l.serial.trim())));
   const cold = filled.filter((l) => l.process === 'Cold').length;
   const sub = lines.reduce((t, l, i) => (l.size.trim() ? t + rateOf(l, i) : t), 0);
   const tax = sub * GST_PCT / 100;
@@ -163,7 +164,7 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
           {o && editable && <button className="btn2" type="button" disabled={busy} onClick={() => save('stay')}>{busy ? 'Saving…' : 'Save changes'}</button>}
           {!o && <button className="btn" type="button" disabled={busy || (forStock ? !stockItem || !stockWarehouse : !customerCode) || filled.length === 0} onClick={() => save('collect')}>{busy ? 'Saving…' : 'Save and plan collection'}</button>}
           {toStock && <button className="btn" type="button" disabled={busy} onClick={receiveToStock}>{busy ? 'Working…' : 'Receive into stock'}</button>}
-          {toCollect && <Link className="btn" to={rtCollect(o.orderNo)}>{o.slip?.no ? 'Receive the rest' : 'Collect tyres'}</Link>}
+          {toCollect && <Link className="btn" to={rtCollect(o.orderNo)}>{o.slip?.no ? 'Receive the rest' : 'Move to Collection'}</Link>}
         </>}
       />
       <Workflow at="order" />
@@ -174,7 +175,8 @@ function OrderForm({ saved, onChanged }: { saved?: OrderResponse; onChanged?: ()
       )}
       {o?.salesOrder && (
         <Banner tone="info" action={<Link className="btn2" to={docView('salesOrder', o.salesOrder)}>Sales Order {o.salesOrder}</Link>}>
-          Made from <b>Sales Order {o.salesOrder}</b>. The tyres, their process and price come from it, and the invoice is made from it after delivery.{editable ? ' Type each tyre\'s size, brand and serial here.' : ''}
+          {editable ? <>Made from <b>Sales Order {o.salesOrder}</b>. The tyres, their process and price come from it. Type each tyre's size, brand and serial here.</>
+            : <>Charged on <b>Sales Order {[...new Set([o.salesOrder, ...o.tyres.map((t) => t.so).filter(Boolean)])].join(', ')}</b>. The invoice is copied from it after delivery.</>}
         </Banner>
       )}
       {o && !editable && o.status !== 'Cancelled' && (

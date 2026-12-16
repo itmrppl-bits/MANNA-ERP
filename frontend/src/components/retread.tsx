@@ -9,10 +9,10 @@ export type Process = 'Cold' | 'Hot';
 
 export interface RtTyre {
   n: number; size: string; brand: string; serial: string; pattern: string; process: Process; rate: number;
-  received: boolean; damage?: string; jobCard?: string; soLine?: number;
+  received: boolean; damage?: string; jobCard?: string; so?: number; soLine?: number;
 }
 export interface RtOrder {
-  salesOrder?: number; forStock?: boolean; stockItem?: string; stockWarehouse?: string; stockReceipt?: number[];
+  salesOrder?: number; forStock?: boolean; driver?: { name?: string; vehicle?: string }; stockItem?: string; stockWarehouse?: string; stockReceipt?: number[];
   orderNo: string; branch: string; status: string; customerCode: string; customerName: string; phone?: string;
   orderDate: string; promisedDate: string; collectBy: 'pickup' | 'walkin'; pickupAddress?: string; instructions?: string;
   tyres: RtTyre[];
@@ -21,7 +21,7 @@ export interface RtOrder {
 }
 export interface RtOrderRow {
   orderNo: string; status: string; customerCode: string; customerName: string; branch: string; orderDate: string; promisedDate: string;
-  collectBy: string; slipNo?: string; tyres: number; received: number; cold: number; value: number;
+  collectBy: string; slipNo?: string; tyres: number; received: number; cold: number; value: number; salesOrder?: number; forStock?: boolean; driver?: { name?: string; vehicle?: string };
 }
 export interface Inspection {
   dot?: string; timesRetreaded?: number; treadLeft?: number; injuries?: number;
@@ -35,7 +35,7 @@ export interface JobCard {
   inspection?: Inspection;
   stageLog?: { stage: string; detail?: string; operator?: string; at: string }[];
   buffing?: { circumference?: number; width?: number; radius?: number; texture?: string; by?: string; at?: string };
-  materials?: { itemCode: string; description?: string; uom?: string; qty: number; warehouse?: string; goodsIssue?: number; by?: string; at?: string }[];
+  materials?: { itemCode: string; description?: string; uom?: string; qty: number; warehouse?: string; goodsIssue?: number; by?: string; at?: string; status?: 'issued' | 'waiting'; productionOrder?: number }[];
   curingBatch?: string | null; deliveryNo?: string | null; invoiceNo?: string | null;
 }
 export interface RtDelivery {

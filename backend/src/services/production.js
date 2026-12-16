@@ -4,6 +4,7 @@ import { nextDocNum } from './numbering.js';
 import { audit } from './audit.js';
 import { adjustCommitted, adjustOrdered, assertAvailable, moveStock, setLastCost } from './stock.js';
 import { ACC, assertPeriodOpen, postJournal } from './finance.js';
+import { issueWaitingMaterials, refillIfLow } from './replenish.js';
 
 const label = (n) => `Production Order ${n}`;
 const ref = (n) => ({ kind: 'production', id: n });
@@ -241,6 +242,9 @@ export async function completeProduction(docNum, input, req) {
   order.completedQty = round2(order.completedQty + qty);
   order.postings.push({ qty, postingDate, goodsIssue: giNum, goodsReceipt: grNum, cost });
   await order.save();
+  // the product is in: job cards waiting for it get their material; components now below minimum are made again
+  await issueWaitingMaterials(order.itemCode, order.warehouse, req);
+  for (const { c, qty: q } of needs) if (q > 0) await refillIfLow(c.itemCode, c.warehouse, req);
   await audit(req, 'Update', doc, `Completed ${qtyText(qty)} ${order.uom} (${qtyText(order.completedQty)} of ${qtyText(order.plannedQty)}). ${giNum ? `${giLabel} issued the components, ` : ''}${grLabel} received the product.`, ref(order.docNum), order.branch);
   return order;
 }

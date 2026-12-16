@@ -168,9 +168,10 @@ async function main() {
     if (!okLead) failed += 1;
     console.log(`${okLead ? 'ok  ' : 'FAIL'} lead quotation ${leadQ?.docNum}; order for the lead refused with lead ${leadErr?.details?.lead}`);
     // one special order per row of an open sales order
-    const so = (await get('/docs/salesOrder?status=open')).rows?.[0];
+    // a stock-item order of its own (the newest open orders can be retread service orders made at collection)
+    const so = (await post('/docs/salesOrder', { bpCode: 'C10014', skipApproval: true, lines: [{ itemCode: 'ITM-3105', qty: 2 }] }, { expect: 201 })).doc;
     if (so) {
-      const made = (await post(`/production-orders/from-sales-order/${so.docNum}`, { fromWarehouse: 'KL-MAIN', warehouse: 'KL-MAIN' }, { expect: 201 })).made || [];
+      const made = (await post(`/production-orders/from-sales-order/${so.docNum}`, { fromWarehouse: 'KL-SITE', warehouse: 'KL-MAIN' }, { expect: 201 })).made || [];
       console.log(`${made.length ? 'ok  ' : 'FAIL'} sales order ${so.docNum} → special orders ${made.join(', ')}`);
       if (!made.length) failed += 1;
     }
@@ -279,6 +280,15 @@ async function main() {
     const mat = (await post(`/retread/job-cards/${j1}/materials`, { warehouse: 'KL-MAIN', lines: [{ itemCode: 'ITM-4502', qty: 2 }] })).card;
     await post(`/retread/job-cards/${j2}/materials`, { warehouse: 'KL-MAIN', lines: [{ itemCode: 'ITM-4502', qty: 1 }] }, { expect: 400 });
     console.log(`     buffing ${mat.buffing?.circumference} mm by ${mat.buffing?.by}; material on GI ${mat.materials?.[0]?.goodsIssue}`);
+    // too little stock of a material that is made here: a production order runs and the tyre waits for it
+    const fgStock = ((await get('/lookup/items?use=stock')).rows.find((i) => i.code === 'FG-ADH20')?.stock || []).find((x) => x.warehouse === 'KL-MAIN')?.inStock || 0;
+    const short = await post(`/retread/job-cards/${j1}/materials`, { warehouse: 'KL-MAIN', lines: [{ itemCode: 'FG-ADH20', qty: fgStock + 5 }] });
+    const waitRow = short.card.materials.find((m) => m.itemCode === 'FG-ADH20');
+    await post(`/retread/job-cards/${j1}/advance`, { operator: 'Test' }, { expect: 400 });
+    await post(`/production-orders/${waitRow.productionOrder}/complete`, { qty: 10 });
+    const fgAfter = (await get(`/retread/job-cards/${j1}`)).card.materials.find((m) => m.itemCode === 'FG-ADH20');
+    console.log(`     short material: waiting=${short.waiting} on Production Order ${waitRow.productionOrder} (started ${short.started}) → after completion ${fgAfter.status}, GI ${fgAfter.goodsIssue}`);
+    if (short.waiting !== 1 || fgAfter.status !== 'issued' || !fgAfter.goodsIssue) { console.log('     ✗ waiting material'); failed += 1; }
     for (let i = 0; i < 4; i += 1) await post(`/retread/job-cards/${j1}/advance`, { detail: 'smoke', operator: 'Test' });
     await post(`/retread/job-cards/${j2}/advance`);
     await put(`/retread/job-cards/${j2}/inspection`, { decision: 'reject' }, { expect: 400 });
@@ -288,6 +298,9 @@ async function main() {
     await post('/retread/curing/Hot/start');
     await post('/retread/curing/Hot/finish', {}, { expect: 400 });
     await post('/retread/curing/Hot/finish', { force: true });
+    const roNow = (await get(`/retread/orders/${ro.orderNo}`)).order;
+    console.log(`     collection made Sales Order ${roNow.salesOrder}`);
+    if (!roNow.salesOrder) { console.log('     ✗ no sales order at collection'); failed += 1; }
     const del = (await post('/retread/deliveries', { orderNo: ro.orderNo }, { expect: 201 })).delivery;
     await post(`/retread/deliveries/${del.deliveryNo}/dispatch`, {}, { expect: 400 });
     await put(`/retread/deliveries/${del.deliveryNo}`, { loaded: Object.fromEntries(del.tyres.map((t) => [t.jobNo, true])) });
@@ -299,37 +312,23 @@ async function main() {
     const ri = await get(`/retread/invoices/${done.invoiceNo}`);
     console.log(`     ${ro.orderNo} → ${del.deliveryNo} → ${done.invoiceNo}: total ${ri.invoice?.total}, lines ${ri.invoice?.lines.map((l) => l.price)}`);
 
-    // Sales Order with retread rows → Retread Order → job cards → delivery → A/R Invoice copied from the Sales Order
-    const rso = (await post('/docs/salesOrder', { bpCode: 'C10052', skipApproval: true, lines: [
-      { itemCode: 'SRV-RT-HOT', qty: 2, price: 3500, freeText: '10.00 R20' },
-      { itemCode: 'ITM-4502', qty: 1 },
-    ] }, { expect: 201 })).doc;
-    if (rso.status === 'open') {
-      const rst = await get(`/retread/sales-orders/${rso.docNum}`);
-      const ro2 = (await post(`/retread/sales-orders/${rso.docNum}/order`, {}, { expect: 201 })).order;
-      await post(`/retread/sales-orders/${rso.docNum}/order`, {}, { expect: 400 });
-      await put(`/retread/orders/${ro2.orderNo}`, { collectBy: 'walkin', tyres: [{ size: '10.00 R20' }] }, { expect: 400 });
-      await put(`/retread/orders/${ro2.orderNo}`, { collectBy: 'walkin', tyres: ro2.tyres.map((t, i) => ({ size: t.size, brand: 'MRF', serial: `SO-RT-${i}`, process: 'Cold' })) });
-      const c2 = (await post(`/retread/orders/${ro2.orderNo}/collect`, { tyres: ro2.tyres.map((t) => ({ n: t.n, received: true })) })).order;
-      const [k1, k2] = c2.tyres.map((t) => t.jobCard);
-      await post(`/retread/job-cards/${k1}/advance`);
-      await put(`/retread/job-cards/${k1}/inspection`, { decision: 'accept' });
-      await post(`/retread/job-cards/${k1}/advance`, { operator: 'T', buffing: { circumference: 3000, width: 200 } });
-      for (let i = 0; i < 5; i += 1) await post(`/retread/job-cards/${k1}/advance`, { operator: 'T' });
-      await post(`/retread/job-cards/${k2}/advance`);
-      await put(`/retread/job-cards/${k2}/inspection`, { decision: 'reject', rejectReason: 'Cut in casing' });
-      const d2 = (await post('/retread/deliveries', { orderNo: ro2.orderNo }, { expect: 201 })).delivery;
-      await put(`/retread/deliveries/${d2.deliveryNo}`, { loaded: Object.fromEntries(d2.tyres.map((t) => [t.jobNo, true])) });
-      await post(`/retread/deliveries/${d2.deliveryNo}/dispatch`);
-      const inv2 = (await post(`/retread/deliveries/${d2.deliveryNo}/invoice`)).delivery;
-      const ar = (await get(`/docs/arInvoice/${inv2.invoiceDocNum}`)).doc;
-      const soAfter = (await get(`/docs/salesOrder/${rso.docNum}`)).doc;
-      const hot = ro2.tyres.every((t) => t.process === 'Hot' && t.rate === 3500 && t.size === '10.00 R20');
-      console.log(`     SO ${rso.docNum} (${rst.rows.length} retread row) → ${ro2.orderNo} → ${d2.deliveryNo} → A/R Invoice ${ar.docNum}: prices ${ar.lines.map((l) => l.price)}, based on ${[...new Set(ar.lines.map((l) => l.baseDocNum))]}; SO now ${soAfter.status}`);
-      if (!hot || soAfter.status !== 'closed' || ar.lines.length !== 3 || ar.lines.some((l) => l.baseDocNum !== rso.docNum)) { console.log('     ✗ sales order link'); failed += 1; }
-    } else {
-      console.log(`     sales order ${rso.docNum} went for approval; retread link not walked`);
-    }
+    // one way only: Order Form → Sales Order (at collection). A Sales Order cannot make an Order Form.
+    const panel = await get(`/retread/sales-orders/${roNow.salesOrder}`);
+    await post(`/retread/sales-orders/${roNow.salesOrder}/order`, {}, { expect: 404 });
+    console.log(`     Sales Order ${roNow.salesOrder} shows it was made from ${panel.orders.map((o) => o.orderNo)}`);
+    if (!panel.orders.some((o) => o.orderNo === ro.orderNo)) { console.log('     ✗ sales order panel'); failed += 1; }
+
+    // Manna Driver writes the Order Form only; driver, vehicle and damage wait for the office's collection
+    const dro = (await post('/retread/orders', { customerCode: 'C10052', collectBy: 'pickup', pickupAddress: 'Yard', driver: { name: 'Anil', vehicle: 'KL 07 AB 1234' },
+      tyres: [{ size: '10.00 R20', serial: 'DRV9', damage: 'Cut on shoulder', process: 'Cold' }, { brand: 'MRF', process: 'Cold' }] }, { expect: 201 })).order;
+    const droRow = (await get('/retread/orders')).rows.find((o) => o.orderNo === dro.orderNo);
+    console.log(`     driver order ${dro.orderNo}: ${droRow?.status}, by ${droRow?.driver?.name} on ${droRow?.driver?.vehicle}, damage "${dro.tyres[0].damage}"`);
+    if (droRow?.status !== 'Planned' || droRow?.driver?.vehicle !== 'KL 07 AB 1234' || dro.tyres[0].damage !== 'Cut on shoulder') { console.log('     ✗ driver order'); failed += 1; }
+    // the office fills the missing size and serial at collection
+    await post(`/retread/orders/${dro.orderNo}/collect`, { tyres: [{ n: 1, received: true }, { n: 2, received: true, serial: 'DRV10' }] }, { expect: 400 });
+    const droGot = (await post(`/retread/orders/${dro.orderNo}/collect`, { vehicle: 'KL 07 AB 1234', driver: 'Anil', tyres: [{ n: 1, received: true }, { n: 2, received: true, serial: 'DRV10', size: '9.00 R20' }] })).order;
+    console.log(`     office collected ${droGot.tyres.filter((t) => t.jobCard).length} of ${dro.tyres.length}; tyre 2 now ${droGot.tyres[1].size} ${droGot.tyres[1].brand} ${droGot.tyres[1].serial}`);
+    if (droGot.tyres[1].size !== '9.00 R20' || !droGot.tyres[1].jobCard) { console.log('     ✗ filling missing data at collection'); failed += 1; }
 
     // retread for own stock: no customer, ends in a goods receipt, no delivery
     await post('/retread/orders', { forStock: true, stockWarehouse: 'KL-MAIN', tyres: [{ size: '10.00 R20' }] }, { expect: 400 });

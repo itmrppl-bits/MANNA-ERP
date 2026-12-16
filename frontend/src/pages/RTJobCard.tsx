@@ -5,7 +5,7 @@ import { Async, Banner, ErrorBox, PageHeader, TableBox, Tag, useToast } from '..
 import { CardHead, Pairs, ProcTag, STAGE, Workflow, cardState, mono, pairLabel, tick, type Inspection, type JobCard } from '../components/retread';
 import { fmtDate, fmtDateTime, inr } from '../format';
 import { useApi } from '../hooks';
-import { PATHS, rtCollect, rtDelivery, rtInvoice, rtOrder } from '../paths';
+import { PATHS, productionOrder, rtCollect, rtDelivery, rtInvoice, rtOrder } from '../paths';
 import { useSession } from '../session';
 import { useStockItems, useWarehouses } from '../components/inventory-live';
 import { Picker } from '../components/ui';
@@ -245,8 +245,10 @@ function Materials({ card, canWork, reload }: { card: JobCard; canWork: boolean;
     setBusy(true);
     setError(null);
     try {
-      await api.post(`/retread/job-cards/${card.jobNo}/materials`, { warehouse: wh, lines: rows.filter((r) => r.itemCode).map((r) => ({ itemCode: r.itemCode, qty: r.qty })) });
-      toast.ok('Material booked and taken out of stock.');
+      const res = await api.post<{ goodsIssue?: number; waiting: number; started: number[] }>(`/retread/job-cards/${card.jobNo}/materials`, { warehouse: wh, lines: rows.filter((r) => r.itemCode).map((r) => ({ itemCode: r.itemCode, qty: r.qty })) });
+      toast.ok(res.waiting
+        ? `${res.goodsIssue ? `Goods Issue ${res.goodsIssue} made. ` : ''}Not enough stock for ${res.waiting} item${res.waiting > 1 ? 's' : ''}: ${res.started.length ? `Production Order ${res.started.join(', ')} started` : 'waiting for the production order already running'}. The tyre waits until it is made.`
+        : 'Material booked and taken out of stock.');
       setRows([{ key: ++mseq, itemCode: '', qty: '' }]);
       reload();
     } catch (e) {
@@ -270,7 +272,9 @@ function Materials({ card, canWork, reload }: { card: JobCard; canWork: boolean;
                   <td><b>{m.itemCode}</b> {m.description}</td>
                   <td className="r">{m.qty} {m.uom}</td>
                   <td>{m.warehouse || '–'}</td>
-                  <td>{m.goodsIssue ? <Link to={invDocView('goodsIssue', m.goodsIssue)}>{m.goodsIssue}</Link> : '–'}</td>
+                  <td>{m.status === 'waiting'
+                    ? <span className="tag" style={{ background: '#FEF3C7', color: '#92400E' }}>Waiting for <Link to={productionOrder(m.productionOrder!)} style={{ color: 'inherit' }}>Production Order {m.productionOrder}</Link></span>
+                    : m.goodsIssue ? <Link to={invDocView('goodsIssue', m.goodsIssue)}>{m.goodsIssue}</Link> : '–'}</td>
                   <td>{m.by || '–'}</td>
                   <td>{m.at ? fmtDateTime(m.at) : '–'}</td>
                 </tr>

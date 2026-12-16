@@ -6,6 +6,8 @@ export const PATHS = {
   SignIn: '/sign-in',
   /** the plant workers' phone app */
   Floor: '/floor',
+  /** the pick-up drivers' phone app */
+  Driver: '/driver',
   Main: '/',
   Approvals: '/approvals',
 

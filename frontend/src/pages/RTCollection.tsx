@@ -9,7 +9,10 @@ import { PATHS, rtJobCard, rtOrder } from '../paths';
 import { useSession } from '../session';
 import { useToast } from '../components/ui';
 
-interface Tick { received: boolean; serial: string; damage: string }
+/** a detail the driver did not fill in */
+const amber = { background: '#FFFBEB', borderColor: '#F59E0B' };
+
+interface Tick { received: boolean; serial: string; damage: string; size: string; brand: string; pattern: string }
 
 /** Receive the tyres of one order. Each tyre ticked gets its own Job Card and waits for inspection. */
 export default function RTCollection() {
@@ -27,10 +30,11 @@ function Slip({ order, onSaved }: { order: RtOrder; onSaved: () => void }) {
   const toast = useToast();
   const navigate = useNavigate();
   const slip = order.slip?.no ? order.slip : null;
-  const [ticks, setTicks] = useState<Record<number, Tick>>(() => Object.fromEntries(order.tyres.map((t) => [t.n, { received: t.received, serial: t.serial || '', damage: t.damage && t.damage !== 'None' ? t.damage : '' }])));
+  const [ticks, setTicks] = useState<Record<number, Tick>>(() => Object.fromEntries(order.tyres.map((t) => [t.n, { received: t.received, serial: t.serial || '', damage: t.damage && t.damage !== 'None' ? t.damage : '', size: t.size || '', brand: t.brand || '', pattern: t.pattern || '' }])));
   const [from, setFrom] = useState(order.pickupAddress || '');
-  const [vehicle, setVehicle] = useState('');
-  const [driver, setDriver] = useState('');
+  // the driver who wrote the order in the Manna Driver app brings the tyres on that vehicle
+  const [vehicle, setVehicle] = useState(order.driver?.vehicle || '');
+  const [driver, setDriver] = useState(order.driver?.name || '');
   const [receivedBy, setReceivedBy] = useState(session.user.name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +44,9 @@ function Slip({ order, onSaved }: { order: RtOrder; onSaved: () => void }) {
   const total = order.tyres.length;
   const got = order.tyres.filter((t) => ticks[t.n]?.received).length;
   const fresh = order.tyres.filter((t) => !t.received && ticks[t.n]?.received);
-  const noSerial = fresh.filter((t) => !ticks[t.n].serial.trim());
+  const noSerial = fresh.filter((t) => !ticks[t.n].serial.trim() || !ticks[t.n].size.trim());
+  // what the driver left out, on tyres still to receive
+  const missing = order.tyres.filter((t) => !t.received).reduce((n, t) => n + ['size', 'brand', 'serial'].filter((k) => !ticks[t.n][k as 'size' | 'brand' | 'serial'].trim()).length, 0);
   const setTick = (n: number, patch: Partial<Tick>) => setTicks((all) => ({ ...all, [n]: { ...all[n], ...patch } }));
 
   async function send() {
@@ -50,7 +56,7 @@ function Slip({ order, onSaved }: { order: RtOrder; onSaved: () => void }) {
     try {
       await api.post(`/retread/orders/${order.orderNo}/collect`, {
         from, vehicle, driver, receivedBy,
-        tyres: order.tyres.filter((t) => !t.received).map((t) => ({ n: t.n, received: ticks[t.n].received, serial: ticks[t.n].serial, damage: ticks[t.n].damage })),
+        tyres: order.tyres.filter((t) => !t.received).map((t) => ({ n: t.n, received: ticks[t.n].received, serial: ticks[t.n].serial, damage: ticks[t.n].damage, size: ticks[t.n].size, brand: ticks[t.n].brand, pattern: ticks[t.n].pattern })),
       });
       toast.ok(`${fresh.length} ${fresh.length === 1 ? 'tyre' : 'tyres'} received. ${fresh.length === 1 ? 'A job card is' : 'Job cards are'} open for inspection.`);
       if (got === total) navigate(`${PATHS.RTJobCards}?order=${order.orderNo}`);
@@ -77,6 +83,12 @@ function Slip({ order, onSaved }: { order: RtOrder; onSaved: () => void }) {
 
       {error && <ErrorBox title="Could not save the collection." error={error} />}
       {order.status === 'Cancelled' && <Banner tone="note">Order {order.orderNo} is cancelled; nothing is collected for it.</Banner>}
+      {order.driver?.name && canWork && (
+        <Banner tone="info">
+          Written by driver <b>{order.driver.name}</b>{order.driver.vehicle ? ` on ${order.driver.vehicle}` : ''}: {total} tyre{total > 1 ? 's' : ''} on the Order Form.
+          {missing ? ` ${missing} detail${missing > 1 ? 's are' : ' is'} missing (marked in amber); type ${missing > 1 ? 'them' : 'it'} in below.` : ' Check the details and tick each tyre that arrived.'}
+        </Banner>
+      )}
 
       <section className="card" style={{ padding: '20px 24px', display: 'flex', flexWrap: 'wrap', gap: '20px 48px', fontSize: 14 }}>
         <Pairs style={{ flex: '1 1 400px' }}>
@@ -113,14 +125,14 @@ function Slip({ order, onSaved }: { order: RtOrder; onSaved: () => void }) {
                   <tr key={t.n}>
                     <td><input type="checkbox" style={tick} checked={k.received} disabled={locked} aria-label={`Received tyre ${t.n}${k.serial ? ` ${k.serial}` : ''}`} onChange={(e) => setTick(t.n, { received: e.target.checked })} /></td>
                     <td>{t.n}</td>
-                    <td style={{ fontWeight: 600 }}>{t.size}</td>
-                    <td>{t.brand || '–'}</td>
+                    <td style={{ fontWeight: 600 }}>{locked ? t.size : <input className="in" style={{ height: 34, width: 130, fontWeight: 600, ...(k.size.trim() ? {} : amber) }} value={k.size} placeholder="Size" aria-label={`Tyre ${t.n} size`} aria-invalid={k.received && !k.size.trim() ? true : undefined} onChange={(e) => setTick(t.n, { size: e.target.value })} />}</td>
+                    <td>{locked ? (t.brand || '–') : <input className="in" style={{ height: 34, width: 120, ...(k.brand.trim() ? {} : amber) }} value={k.brand} placeholder="Brand" aria-label={`Tyre ${t.n} brand`} onChange={(e) => setTick(t.n, { brand: e.target.value })} />}</td>
                     <td style={mono}>
                       {locked ? (k.serial || '–') : (
                         <>
-                          <input className="in" style={{ height: 34, width: 170, ...mono }} value={k.serial} placeholder="Read it off the sidewall" aria-label={`Tyre ${t.n} serial number`}
+                          <input className="in" style={{ height: 34, width: 170, ...mono, ...(k.serial.trim() ? {} : amber) }} value={k.serial} placeholder="Read it off the sidewall" aria-label={`Tyre ${t.n} serial number`}
                             aria-invalid={k.received && !k.serial.trim() ? true : undefined} onChange={(e) => setTick(t.n, { serial: e.target.value })} />
-                          {k.received && !k.serial.trim() && <div className="field-err" style={{ fontFamily: 'inherit' }}>Type the serial number</div>}
+                          {k.received && (!k.serial.trim() || !k.size.trim()) && <div className="field-err" style={{ fontFamily: 'inherit' }}>{!k.size.trim() ? 'Type the size' : 'Type the serial number'}</div>}
                         </>
                       )}
                     </td>

@@ -23,7 +23,7 @@ import { createInventoryDoc } from '../services/inventory.js';
 import { completeProduction, createProductionOrder, endProductionOrder, releaseProductionOrder, saveBom } from '../services/production.js';
 import { postJournal } from '../services/finance.js';
 import {
-  addToBatch, advanceJobCard, collectOrder, createDelivery, finishBatch, invoiceDelivery, saveInspection, saveOrder, startBatch, updateDelivery,
+  addToBatch, advanceJobCard, collectOrder, createDelivery, dispatchDelivery, finishBatch, invoiceDelivery, saveInspection, saveOrder, startBatch, updateDelivery,
 } from '../services/retread.js';
 import { buildCompanyIndexes, dropCompanyDatabase, runInCompany } from '../lib/tenant.js';
 import { dbNameFor, fiscalPeriods } from '../services/companies.js';
@@ -351,7 +351,8 @@ async function work(jobNo, upTo, { reject, repair } = {}) {
   for (let s = 2; s < upTo; s += 1) {
     const stage = ['Buffing', 'Skiving', 'Cementing', 'Filling', 'Building'][s - 2];
     const notes = stage === 'Building' ? STAGE_NOTE.Building[card.process] : STAGE_NOTE[stage];
-    await advanceJobCard(jobNo, { detail: notes[k % notes.length], operator: OPERATORS[(k + s) % OPERATORS.length] }, req);
+    const buffing = s === 2 ? { circumference: 3050 + (k % 7) * 40, width: 200 + (k % 4) * 10, radius: 600 + (k % 5) * 50, texture: String(3 + (k % 2)) } : undefined;
+    await advanceJobCard(jobNo, { detail: notes[k % notes.length], operator: OPERATORS[(k + s) % OPERATORS.length], buffing }, req);
   }
 }
 
@@ -421,6 +422,7 @@ async function retreading() {
   for (const [o, deliveredAgo, paid] of [[a, 9, true], [b, 4, false]]) {
     const d = await createDelivery({ orderNo: o.orderNo, vehicle: 'KL 07 CB 2231', date: ymd(ago(deliveredAgo)) }, as('meera'));
     await updateDelivery(d.deliveryNo, { loaded: Object.fromEntries(d.tyres.map((t) => [t.jobNo, true])) });
+    await dispatchDelivery(d.deliveryNo, as('meera'));
     const { invoice } = await invoiceDelivery(d.deliveryNo, as('priya'));
     await backdateInvoice(invoice.docNum, ago(deliveredAgo));
     if (paid) {
