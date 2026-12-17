@@ -10,6 +10,7 @@ export const SERIES_BASE = {
   arDownPayment: 20300000,
   arInvoice: 18910000,
   arCreditMemo: 14000000,
+  purchaseRequest: 21500000,
   purchaseOrder: 22000000,
   goodsReceiptPO: 20000000,
   apInvoice: 18000000,

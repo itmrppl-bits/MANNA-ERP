@@ -184,6 +184,7 @@ export async function releaseProductionOrder(docNum, req) {
 /** Report finished quantity: components are issued (backflush) and the product is received. */
 export async function completeProduction(docNum, input, req) {
   const order = await load(docNum);
+  if (order.jobCard) throw bad(`${label(order.docNum)} is retread Job Card ${order.jobCard}'s own order. It closes by itself when the tyre comes out of curing.`);
   if (order.status !== 'Released') throw bad(`${label(order.docNum)} must be released before reporting completion`);
   const qty = num(input.qty);
   if (!(qty > 0)) throw bad('Completed quantity must be above 0', { field: 'qty' });
@@ -252,6 +253,7 @@ export async function completeProduction(docNum, input, req) {
 /** Close (done) or cancel (nothing made): what is still reserved is released. */
 export async function endProductionOrder(docNum, how, req) {
   const order = await load(docNum);
+  if (order.jobCard && order.status === 'Released') throw bad(`${label(order.docNum)} belongs to retread Job Card ${order.jobCard}. It closes when the tyre is cured and is cancelled if the tyre is rejected.`);
   if (order.status === 'Closed' || order.status === 'Cancelled') throw bad(`${label(order.docNum)} is already ${order.status.toLowerCase()}`);
   if (how === 'cancel' && order.completedQty > 0) throw bad('Some quantity is already completed. Close the order instead.');
   if (order.status === 'Released') {
@@ -262,4 +264,54 @@ export async function endProductionOrder(docNum, how, req) {
   await order.save();
   await audit(req, how === 'cancel' ? 'Cancel' : 'Close', label(order.docNum), how === 'cancel' ? 'Cancelled before anything was made.' : `Closed at ${qtyText(order.completedQty)} of ${qtyText(order.plannedQty)} ${order.uom}.`, ref(order.docNum), order.branch);
   return order;
+}
+
+/* ---------------------------------------------------------- retread tyres */
+
+/**
+ * A retread tyre's own special Production Order (SAP: one per retread line), opened at collection and
+ * released at once. Its components are the material booked on the Job Card, already issued; it is
+ * closed when the tyre comes out of curing and cancelled if the tyre is rejected at inspection.
+ */
+export async function retreadProductionOrder({ jobNo, itemCode, warehouse, branch, salesOrder, customer, customerName, size, promisedDate }, req) {
+  const product = await Item.findOne({ code: itemCode }).lean();
+  if (!product) throw bad(`Item ${itemCode} not found for the production order of ${jobNo}`);
+  const docNum = await nextDocNum('productionOrder', branch);
+  const order = await ProductionOrder.create({
+    docNum, branch, kind: 'Special', itemCode, itemName: product.name, uom: product.uom, plannedQty: 1, warehouse,
+    status: 'Released', orderDate: today(), dueDate: promisedDate && new Date(promisedDate) > today() ? promisedDate : today(),
+    salesOrder, customer, customerName, jobCard: jobNo, remarks: `Retread of ${size || 'tyre'}, Job Card ${jobNo}.`, components: [],
+    createdBy: req.user.username,
+  });
+  await audit(req, 'Add', label(docNum), `Special order for Job Card ${jobNo}${salesOrder ? `, Sales Order ${salesOrder}` : ''}. Released.`, ref(docNum), branch);
+  return order;
+}
+
+/** Material issued on a Job Card goes on its production order as issued components. */
+export async function addIssuedToProduction(docNum, gi) {
+  if (!docNum || !gi) return;
+  const order = await ProductionOrder.findOne({ docNum });
+  if (!order || order.status !== 'Released') return;
+  for (const l of gi.lines) {
+    order.components.push({ itemCode: l.itemCode, description: l.description, uom: l.uom, baseQty: l.qty, plannedQty: l.qty, issuedQty: l.qty, warehouse: gi.warehouse });
+  }
+  await order.save();
+  await InventoryDoc.updateOne({ docType: 'goodsIssue', docNum: gi.docNum }, { $set: { baseProduction: docNum, reason: 'Issue for production' } });
+}
+
+/** The tyre is cured (done) or rejected: its production order is closed or cancelled. */
+export async function finishRetreadProduction(docNum, how, req) {
+  if (!docNum) return;
+  const order = await ProductionOrder.findOne({ docNum });
+  if (!order || order.status !== 'Released') return;
+  if (how === 'done') {
+    const gis = await InventoryDoc.find({ docType: 'goodsIssue', baseProduction: docNum }).select('docNum total').lean();
+    order.completedQty = order.plannedQty;
+    order.postings.push({ qty: order.plannedQty, postingDate: today(), goodsIssue: gis[0]?.docNum, cost: round2(gis.reduce((t, g) => t + (g.total || 0), 0)) });
+    order.status = 'Closed';
+  } else {
+    order.status = 'Cancelled';
+  }
+  await order.save();
+  await audit(req, 'Update', label(docNum), how === 'done' ? `Job Card ${order.jobCard} cured. Closed.` : `Job Card ${order.jobCard} rejected at inspection. Cancelled.`, ref(docNum), order.branch);
 }

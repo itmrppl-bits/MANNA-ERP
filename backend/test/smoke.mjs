@@ -304,6 +304,15 @@ async function main() {
     await post('/retread/curing/Hot/start');
     await post('/retread/curing/Hot/finish', {}, { expect: 400 });
     await post('/retread/curing/Hot/finish', { force: true });
+    // each tyre has its own special production order: closed when cured, cancelled when rejected
+    const pj1 = (await get(`/retread/job-cards/${j1}`)).card;
+    const pj2 = (await get(`/retread/job-cards/${j2}`)).card;
+    const po1 = (await get(`/production-orders/${pj1.productionOrder}`)).order;
+    const po2 = (await get(`/production-orders/${pj2.productionOrder}`)).order;
+    console.log(`     tyre orders: ${j1} → PO ${po1?.docNum} ${po1?.status} (${po1?.components?.length} components, SO ${po1?.salesOrder}); ${j2} → PO ${po2?.docNum} ${po2?.status}`);
+    if (po1?.status !== 'Closed' || po2?.status !== 'Cancelled' || !(po1?.components?.length > 0) || po1?.jobCard !== j1) { console.log('     ✗ production order per tyre'); failed += 1; }
+    await post(`/production-orders/${pj1.productionOrder}/complete`, { qty: 1 }, { expect: 400 });
+
     const roNow = (await get(`/retread/orders/${ro.orderNo}`)).order;
     console.log(`     collection made Sales Order ${roNow.salesOrder}`);
     if (!roNow.salesOrder) { console.log('     ✗ no sales order at collection'); failed += 1; }
@@ -343,6 +352,18 @@ async function main() {
     const droGot = (await post(`/retread/orders/${dro.orderNo}/collect`, { vehicle: 'KL 07 AB 1234', driver: 'Anil', tyres: [{ n: 1, received: true }, { n: 2, received: true, serial: 'DRV10', size: '9.00 R20' }] })).order;
     console.log(`     office collected ${droGot.tyres.filter((t) => t.jobCard).length} of ${dro.tyres.length}; tyre 2 now ${droGot.tyres[1].size} ${droGot.tyres[1].brand} ${droGot.tyres[1].serial}`);
     if (droGot.tyres[1].size !== '9.00 R20' || !droGot.tyres[1].jobCard) { console.log('     ✗ filling missing data at collection'); failed += 1; }
+
+    // a bought material falling below its minimum asks purchasing for more
+    const cem = ((await get('/lookup/items?use=stock')).rows.find((i) => i.code === 'ITM-1001')?.stock || []).find((x) => x.warehouse === 'KL-MAIN');
+    if (cem && cem.reorderAt > 0 && cem.inStock > cem.reorderAt) {
+      await post('/inventory-docs/goodsIssue', { warehouse: 'KL-MAIN', reason: 'Smoke: below minimum', lines: [{ itemCode: 'ITM-1001', qty: cem.inStock - cem.reorderAt + 10 }] }, { expect: 201 });
+      const prs = (await get('/docs/purchaseRequest?status=open')).rows || [];
+      console.log(`     below minimum: ${prs.length} open purchase request(s) ${prs.map((d) => d.docNum).join(', ')}`);
+      if (!prs.length) { console.log('     ✗ no purchase request below minimum'); failed += 1; }
+      if (prs[0]) await get(`/docs/purchaseRequest/${prs[0].docNum}/copy-to/purchaseOrder`);
+    } else {
+      console.log(`     ITM-1001 KL-MAIN has no minimum to test (${JSON.stringify(cem)})`);
+    }
 
     // retread for own stock: no customer, ends in a goods receipt, no delivery
     await post('/retread/orders', { forStock: true, stockWarehouse: 'KL-MAIN', tyres: [{ size: '10.00 R20' }] }, { expect: 400 });

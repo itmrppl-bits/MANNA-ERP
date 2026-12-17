@@ -499,7 +499,7 @@ export async function cancelDocument(type, docNum, req) {
   return doc;
 }
 
-export const CLOSABLE = ['quotation', 'salesOrder', 'purchaseOrder'];
+export const CLOSABLE = ['quotation', 'salesOrder', 'purchaseRequest', 'purchaseOrder'];
 
 export async function closeDocument(type, docNum, req) {
   if (!CLOSABLE.includes(type)) throw bad(`${DOC_META[type]?.label || type} cannot be closed by hand`);

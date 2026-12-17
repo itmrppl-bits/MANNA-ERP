@@ -6,7 +6,7 @@ import { qty, todayYmd } from '../format';
 import { useAction, useApi } from '../hooks';
 import { invDocView } from '../docs';
 
-interface Order { docNum: number; itemCode: string; itemName: string; uom: string; plannedQty: number; completedQty: number; warehouse: string; customerName?: string; kind?: string }
+interface Order { jobCard?: string; docNum: number; itemCode: string; itemName: string; uom: string; plannedQty: number; completedQty: number; warehouse: string; customerName?: string; kind?: string }
 
 /**
  * SAP's "Receipt from Production": a goods receipt made from a released production order. It is the same as
@@ -21,7 +21,8 @@ export default function ReceiptFromProduction({ onClose }: { onClose: () => void
   const [done, setDone] = useState('');
   const [date, setDate] = useState(todayYmd());
   const [error, setError] = useState<ApiError | null>(null);
-  const open = (orders.data?.rows ?? []).filter((o) => o.completedQty < o.plannedQty);
+  // a retread tyre's own order closes from its job card, not here
+  const open = (orders.data?.rows ?? []).filter((o) => o.completedQty < o.plannedQty && !o.jobCard);
   const chosen = open.find((o) => o.docNum === pick);
 
   useEffect(() => {

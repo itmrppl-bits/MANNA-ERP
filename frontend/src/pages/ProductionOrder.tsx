@@ -7,7 +7,7 @@ import { Banner, ConfirmBar, EmptyState, ErrorBox, Loading, PageHeader, TableBox
 import { docNew, docView, invDocView } from '../docs';
 import { daysFromToday, fmtDate, fmtDateTime, inr2, qty, todayYmd } from '../format';
 import { useAction, useApi } from '../hooks';
-import { PATHS } from '../paths';
+import { PATHS, rtJobCard } from '../paths';
 import { useSession } from '../session';
 
 interface Component {
@@ -16,6 +16,8 @@ interface Component {
 }
 
 interface Order {
+  /** set on a retread tyre's own order */
+  jobCard?: string;
   docNum: number; branch: string; itemCode: string; itemName: string; uom: string; plannedQty: number; completedQty: number;
   warehouse: string; status: string; orderDate: string; dueDate: string; salesOrder?: number; remarks?: string;
   components: Component[]; createdBy?: string; createdAt?: string;
@@ -113,9 +115,10 @@ export default function ProductionOrder() {
         actions={<>
           <button className="btn2" type="button" onClick={() => window.print()}>Print</button>
           {canUpdate && order.status === 'Planned' && <button className="btn" type="button" disabled={busy} onClick={() => ask('release', order)}>Release</button>}
-          {canUpdate && order.status === 'Released' && left > 0 && <button className="btn" type="button" disabled={busy} onClick={() => ask('complete', order)}>Report completion</button>}
-          {canUpdate && order.status === 'Released' && <button className={left > 0 ? 'btn2' : 'btn'} type="button" disabled={busy} onClick={() => ask('close', order)}>Close</button>}
-          {canUpdate && open && order.completedQty === 0 && <button className="btn2" type="button" disabled={busy} style={{ color: 'var(--danger-ink)' }} onClick={() => ask('cancel', order)}>Cancel order</button>}
+          {order.jobCard && <Link className="btn" to={rtJobCard(order.jobCard)}>Job Card {order.jobCard}</Link>}
+          {canUpdate && !order.jobCard && order.status === 'Released' && left > 0 && <button className="btn" type="button" disabled={busy} onClick={() => ask('complete', order)}>Report completion</button>}
+          {canUpdate && !order.jobCard && order.status === 'Released' && <button className={left > 0 ? 'btn2' : 'btn'} type="button" disabled={busy} onClick={() => ask('close', order)}>Close</button>}
+          {canUpdate && !order.jobCard && open && order.completedQty === 0 && <button className="btn2" type="button" disabled={busy} style={{ color: 'var(--danger-ink)' }} onClick={() => ask('cancel', order)}>Cancel order</button>}
         </>}
       />
 
@@ -176,6 +179,7 @@ export default function ProductionOrder() {
           ['No.', <b>{order.docNum}</b>],
           ['Order Date', fmtDate(order.orderDate)],
           ['Due Date', late ? <b style={{ color: '#B91C1C' }}>{fmtDate(order.dueDate)} · late</b> : fmtDate(order.dueDate)],
+          !!order.jobCard && ['Retread tyre', <span><Link to={rtJobCard(order.jobCard)}>Job Card {order.jobCard}</Link> – material booked on the job card is issued here; the order closes when the tyre is cured</span>],
           !!order.salesOrder && ['Linked to', session.can('so', 'View') ? <Link to={docView('salesOrder', order.salesOrder)}>Sales Order {order.salesOrder}</Link> : `Sales Order ${order.salesOrder}`],
           ['Status flow', <>{flow.map((s, i) => <span key={s}>{i > 0 && ' → '}{s === order.status ? <b>{s}</b> : s}</span>)}</>],
           !!order.createdBy && ['Added by', <>{order.createdBy}{order.createdAt ? <span style={{ color: 'var(--muted)' }}> · {fmtDateTime(order.createdAt)}</span> : null}</>],

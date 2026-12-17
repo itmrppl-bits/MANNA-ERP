@@ -115,6 +115,7 @@ function Card({ card, stages, reload }: { card: JobCard; stages: string[]; reloa
         <Pairs style={{ flex: '1 1 380px' }}>
           <span style={pairLabel}>Customer</span><span style={{ fontWeight: 600 }}>{card.customerName}</span>
           <span style={pairLabel}>Order / Collection</span><span><Link to={rtOrder(card.orderNo)}>{card.orderNo}</Link>{card.collectionNo && <> · <Link to={rtCollect(card.orderNo)}>{card.collectionNo}</Link></>}</span>
+          {card.productionOrder && <><span style={pairLabel}>Production Order</span><span><Link to={productionOrder(card.productionOrder)}>{card.productionOrder}</Link></span></>}
           <span style={pairLabel}>Tyre</span><span>{card.size} · {card.brand || '–'} · serial <span style={mono}>{card.serial}</span></span>
         </Pairs>
         <Pairs style={{ flex: '1 1 300px' }}>

@@ -16,6 +16,8 @@ export const DOC_META = {
   arDownPayment: { label: 'A/R Down Payment', side: 'sales', screen: 'inv', dueLabel: 'Due Date', copyTo: [] },
   arInvoice: { label: 'A/R Invoice', side: 'sales', screen: 'inv', dueLabel: 'Due Date', copyTo: ['arCreditMemo'] },
   arCreditMemo: { label: 'A/R Credit Memo', side: 'sales', screen: 'inv', dueLabel: 'Due Date', copyTo: [] },
+  // asked for by the shop or by the system when stock falls below its minimum; purchasing turns it into a Purchase Order
+  purchaseRequest: { label: 'Purchase Request', side: 'purchase', screen: 'buy', dueLabel: 'Required Date', copyTo: ['purchaseOrder'] },
   purchaseOrder: { label: 'Purchase Order', side: 'purchase', screen: 'buy', dueLabel: 'Delivery Date', copyTo: ['goodsReceiptPO', 'apInvoice'] },
   goodsReceiptPO: { label: 'Goods Receipt PO', side: 'purchase', screen: 'buy', dueLabel: 'Due Date', copyTo: ['apInvoice'] },
   apInvoice: { label: 'A/P Invoice', side: 'purchase', screen: 'buy', dueLabel: 'Due Date', copyTo: [] },

@@ -41,6 +41,8 @@ const productionOrderSchema = new Schema({
   kind: { type: String, enum: ['Standard', 'Special'], default: 'Standard' },
   customer: String,
   customerName: String,
+  /** a retread tyre's own order (SAP: a special production order per retread line) */
+  jobCard: { type: String, index: true },
   remarks: String,
   components: [{
     _id: false,

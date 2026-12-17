@@ -102,6 +102,8 @@ const jobCardSchema = new Schema({
   /** one row per finished shop-floor stage */
   stageLog: [{ _id: false, stage: String, detail: String, operator: String, at: Date }],
   curingBatch: String,
+  /** the special Production Order this tyre is made on, opened at collection */
+  productionOrder: Number,
   deliveryNo: String,
   invoiceNo: String,
 }, { timestamps: true });

@@ -36,7 +36,7 @@ export interface JobCard {
   stageLog?: { stage: string; detail?: string; operator?: string; at: string }[];
   buffing?: { circumference?: number; width?: number; radius?: number; texture?: string; by?: string; at?: string };
   materials?: { itemCode: string; description?: string; uom?: string; qty: number; warehouse?: string; goodsIssue?: number; by?: string; at?: string; status?: 'issued' | 'waiting'; productionOrder?: number }[];
-  curingBatch?: string | null; deliveryNo?: string | null; invoiceNo?: string | null;
+  curingBatch?: string | null; deliveryNo?: string | null; invoiceNo?: string | null; productionOrder?: number;
 }
 export interface RtDelivery {
   deliveryNo: string; branch: string; orderNo: string; collectionNo?: string; customerCode: string; customerName: string;

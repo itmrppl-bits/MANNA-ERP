@@ -9,6 +9,7 @@ import { copyDraft, createDocument, leadBecomesCustomer } from './documents.js';
 import { createInventoryDoc } from './inventory.js';
 import { hasBom, openProductionFor, startProduction, stockOf } from './replenish.js';
 import { assertAvailable } from './stock.js';
+import { addIssuedToProduction, finishRetreadProduction, retreadProductionOrder } from './production.js';
 
 /** the customer code an own-stock order carries */
 export const OWN_STOCK = 'OWN-STOCK';
@@ -134,6 +135,14 @@ export async function salesOrderRetreadState(docNum) {
 
 /* ------------------------------------------------------------ collection */
 
+/** The branch's production floor store (where retread production orders run), else its main store. */
+async function productionStore(order) {
+  if (order.forStock && order.stockWarehouse) return order.stockWarehouse;
+  const stores = await Warehouse.find({ active: true, branch: order.branch }).select('code').lean();
+  const pick = (r) => stores.find((w) => r.test(w.code))?.code;
+  return pick(/PROD/i) || pick(/MAIN/i) || stores[0]?.code;
+}
+
 /**
  * Order Form → Sales Order, made when the tyres are collected (the count is then known).
  * One row per process, size and rate; each tyre remembers its Sales Order and row, and the
@@ -198,10 +207,16 @@ export async function collectOrder(orderNo, input, req) {
     if (tick.received && !t.jobCard) {
       if (!t.serial) throw bad(`Tyre ${t.n}: type the serial number before receiving it`);
       const jobNo = await nextSlip('JC');
+      // each tyre is made on its own special Production Order (SAP), on the Sales Order it is charged on
+      const po = await retreadProductionOrder({
+        jobNo, itemCode: order.forStock ? order.stockItem : SERVICE_ITEM[t.process], warehouse: await productionStore(order),
+        branch: order.branch, salesOrder: t.so || order.salesOrder, customer: order.forStock ? undefined : order.customerCode,
+        customerName: order.customerName, size: t.size, promisedDate: order.promisedDate,
+      }, req);
       await JobCard.create({
         jobNo, branch: order.branch, orderNo, collectionNo: order.slip.no, customerCode: order.customerCode, customerName: order.customerName,
         size: t.size, brand: t.brand, serial: t.serial, pattern: t.pattern, process: t.process, rate: t.rate,
-        promisedDate: order.promisedDate, stage: RT_STAGE.collected, status: 'Open',
+        promisedDate: order.promisedDate, stage: RT_STAGE.collected, status: 'Open', productionOrder: po.docNum,
         inspection: { checks: { bead: false, side: false, belt: false, sep: false, ply: false }, notes: t.damage && t.damage !== 'None' ? `Seen at collection: ${t.damage}` : '' },
       });
       t.received = true;
@@ -249,6 +264,7 @@ export async function saveInspection(jobNo, input, req) {
     if (!jc.inspection.rejectReason) throw bad('Say why the tyre is rejected; the reason is printed on the delivery form', { field: 'rejectReason' });
     jc.status = 'Rejected';
     jc.stage = RT_STAGE.ready;
+    await finishRetreadProduction(jc.productionOrder, 'rejected', req);
   } else if (decision) {
     jc.stage = RT_STAGE.buffing;
   } else {
@@ -297,6 +313,7 @@ export async function advanceJobCard(jobNo, input, req) {
     jc.stageLog.push({ stage: 'Curing', detail: input?.detail || `${jc.process} cure, no batch recorded`, operator: input?.operator || req.user.name, at: new Date() });
     jc.stage = RT_STAGE.ready;
     jc.status = 'Ready';
+    await finishRetreadProduction(jc.productionOrder, 'done', req);
   } else {
     throw bad(`Job Card ${jobNo} is ready. Send it back to the customer from Deliveries.`);
   }
@@ -377,6 +394,7 @@ export async function addMaterials(jobNo, input, req) {
       lines: now.filter((l) => l.warehouse === wh).map(({ itemCode, qty }) => ({ itemCode, qty })),
     }, req);
     issues.push(gi);
+    await addIssuedToProduction(jc.productionOrder, gi);
     for (const l of gi.lines) jc.materials.push({ itemCode: l.itemCode, description: l.description, uom: l.uom, qty: l.qty, warehouse: gi.warehouse, goodsIssue: gi.docNum, status: 'issued', by: req.user.name, at });
   }
   const started = [];
@@ -489,6 +507,7 @@ export async function finishBatch(process, input, req) {
     jc.stage = RT_STAGE.ready;
     jc.status = 'Ready';
     await jc.save();
+    await finishRetreadProduction(jc.productionOrder, 'done', req);
   }
   b.status = 'Done';
   b.finishedAt = now;

@@ -13,7 +13,7 @@ const router = Router();
 
 /** What each document does to stock (the same rules as postEffects in services/documents.js). */
 const STOCK_EFFECT = {
-  quotation: 'none', arDownPayment: 'none', salesOrder: 'committed', purchaseOrder: 'ordered',
+  quotation: 'none', arDownPayment: 'none', salesOrder: 'committed', purchaseOrder: 'ordered', purchaseRequest: 'none',
   delivery: 'out', arInvoice: 'out', return: 'in', arCreditMemo: 'in', goodsReceiptPO: 'in', apInvoice: 'in',
 };
 /** Rows copied from this base type moved their stock on the base document, not on this one. */

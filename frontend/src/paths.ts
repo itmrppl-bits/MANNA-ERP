@@ -34,6 +34,7 @@ export const PATHS = {
   ARCreditMemo: '/sales/credit-memos',
 
   // Purchasing – A/P
+  PurchaseRequest: '/purchasing/requests',
   PurchaseOrder: '/purchasing/orders',
   GoodsReceiptPO: '/purchasing/goods-receipt-po',
   APInvoice: '/purchasing/invoices',
@@ -154,6 +155,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Purchasing – A/P',
     items: [
+      { label: 'Purchase Requests', to: PATHS.PurchaseRequest, screen: 'buy' },
       { label: 'Purchase Orders', to: PATHS.PurchaseOrder, screen: 'buy' },
       { label: 'Goods Receipt PO', to: PATHS.GoodsReceiptPO, screen: 'buy' },
       { label: 'A/P Invoices', to: PATHS.APInvoice, screen: 'buy' },

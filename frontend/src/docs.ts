@@ -4,7 +4,7 @@
  */
 export type DocType =
   | 'quotation' | 'salesOrder' | 'delivery' | 'return' | 'arDownPayment' | 'arInvoice' | 'arCreditMemo'
-  | 'purchaseOrder' | 'goodsReceiptPO' | 'apInvoice';
+  | 'purchaseRequest' | 'purchaseOrder' | 'goodsReceiptPO' | 'apInvoice';
 
 export interface DocDef {
   type: DocType;
@@ -36,6 +36,7 @@ export const DOCS: DocDef[] = [
   { type: 'arDownPayment', path: '/sales/down-payments', label: 'A/R Down Payment', plural: 'A/R Down Payments', group: 'Sales – A/R', side: 'sales', screen: 'inv', dueLabel: 'Due Date', openLabel: 'Balance due', payable: true, stockNote: 'A down payment asks for money in advance. It does not move stock or use up the order.' },
   { type: 'arInvoice', path: '/sales/invoices', label: 'A/R Invoice', plural: 'A/R Invoices', group: 'Sales – A/R', side: 'sales', screen: 'inv', dueLabel: 'Due Date', openLabel: 'Balance due', payable: true, stockNote: 'Rows copied from a delivery only bill. Other rows also take the stock out.', logistics: true },
   { type: 'arCreditMemo', path: '/sales/credit-memos', label: 'A/R Credit Memo', plural: 'A/R Credit Memos', group: 'Sales – A/R', side: 'sales', screen: 'inv', dueLabel: 'Due Date', openLabel: 'Credit left', payable: false, stockNote: 'Rows copied from a return only credit. Other rows also take the stock back in.', reason: 'Reason for credit' },
+  { type: 'purchaseRequest', path: '/purchasing/requests', label: 'Purchase Request', plural: 'Purchase Requests', group: 'Purchasing – A/P', side: 'purchase', screen: 'buy', dueLabel: 'Required Date', openLabel: 'Open to order', payable: false, stockNote: 'A request does not move stock. Copy it to a Purchase Order to buy.' },
   { type: 'purchaseOrder', path: '/purchasing/orders', label: 'Purchase Order', plural: 'Purchase Orders', group: 'Purchasing – A/P', side: 'purchase', screen: 'buy', dueLabel: 'Delivery Date', openLabel: 'Open to receive', payable: false, stockNote: 'The quantities show as ordered in the warehouse until they are received.' },
   { type: 'goodsReceiptPO', path: '/purchasing/goods-receipt-po', label: 'Goods Receipt PO', plural: 'Goods Receipt POs', group: 'Purchasing – A/P', side: 'purchase', screen: 'buy', dueLabel: 'Due Date', openLabel: 'Open to invoice', payable: false, stockNote: 'Stock comes into the warehouse when the receipt is added.' },
   { type: 'apInvoice', path: '/purchasing/invoices', label: 'A/P Invoice', plural: 'A/P Invoices', group: 'Purchasing – A/P', side: 'purchase', screen: 'buy', dueLabel: 'Due Date', openLabel: 'Balance due', payable: true, stockNote: 'Rows copied from a goods receipt only bill. Other rows also take the stock in.' },

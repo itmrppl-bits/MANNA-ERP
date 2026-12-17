@@ -1,8 +1,9 @@
-import { Bom, Item, JobCard, ProductionOrder } from '../models/index.js';
+import { Bom, Document, Item, JobCard, ProductionOrder, Warehouse } from '../models/index.js';
 import { num, qtyText } from '../lib/util.js';
 import { audit } from './audit.js';
-import { createProductionOrder, releaseProductionOrder } from './production.js';
+import { addIssuedToProduction, createProductionOrder, releaseProductionOrder } from './production.js';
 import { createInventoryDoc } from './inventory.js';
+import { createDocument } from './documents.js';
 
 /**
  * Make-to-stock for materials that have a Bill of Materials:
@@ -42,7 +43,7 @@ export async function refillIfLow(itemCode, warehouse, req) {
     if (!item?.inventoryItem) return null;
     const s = stockOf(item, warehouse);
     if (!(s.reorderAt > 0) || s.inStock >= s.reorderAt) return null;
-    if (!(await hasBom(itemCode))) return null;
+    if (!(await hasBom(itemCode))) return await requestPurchase(item, warehouse, s, req);
     if (await openProductionFor(itemCode, warehouse)) return null;
     const qty = Math.max(s.reorderAt * 2 - s.inStock, s.reorderAt);
     return await startProduction(itemCode, warehouse, qty,
@@ -69,6 +70,7 @@ export async function issueWaitingMaterials(itemCode, warehouse, req) {
       }, req);
       m.status = 'issued';
       m.goodsIssue = gi.docNum;
+      await addIssuedToProduction(jc.productionOrder, gi);
       m.at = new Date();
       jc.markModified('materials');
       await jc.save();
@@ -77,4 +79,25 @@ export async function issueWaitingMaterials(itemCode, warehouse, req) {
     }
   }
   return done;
+}
+
+/**
+ * A bought material below its minimum: a Purchase Request to its usual vendor for enough to be at twice
+ * the minimum, unless a request or purchase order for it into this warehouse is still open.
+ */
+export async function requestPurchase(item, warehouse, s, req) {
+  if (!item.purchaseItem || !item.preferredVendor) return null;
+  const open = await Document.exists({
+    docType: { $in: ['purchaseRequest', 'purchaseOrder'] }, status: { $in: ['open', 'draft'] },
+    lines: { $elemMatch: { itemCode: item.code, warehouse, openQty: { $gt: 0 } } },
+  });
+  if (open) return null;
+  const wh = await Warehouse.findOne({ code: warehouse }).lean();
+  const qty = Math.ceil(Math.max(s.reorderAt * 2 - s.inStock, s.reorderAt));
+  const due = new Date(); due.setDate(due.getDate() + 3);
+  return createDocument('purchaseRequest', {
+    bpCode: item.preferredVendor, branch: wh?.branch, dueDate: due,
+    remarks: `${item.name} in ${warehouse} is ${qtyText(s.inStock)} ${item.uom}, below the minimum of ${qtyText(s.reorderAt)}. Made by the system.`,
+    lines: [{ itemCode: item.code, qty, warehouse, price: num(item.lastCost) }],
+  }, req, { skipApproval: true });
 }
